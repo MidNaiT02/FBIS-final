@@ -1,45 +1,171 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Qazaq Republic | Business Information System</title>
-<style>
-:root{--bg:#f4f6fa;--card:#fff;--ink:#172235;--muted:#6c7889;--line:#e2e7ef;--navy:#1b3156;--orange:#e97827;--green:#17834e;--red:#c63f3f;--amber:#a66a13;--blue:#eaf0f8}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,Segoe UI,Arial,sans-serif}
-header{background:var(--navy);color:#fff;padding:15px max(18px,calc((100vw - 1450px)/2));display:flex;gap:14px;align-items:center;flex-wrap:wrap;box-shadow:0 3px 12px #10203a20}
-.brand{font-weight:800;font-size:18px;letter-spacing:.2px}.brand small{display:block;color:#c6d2e4;font-weight:400;font-size:11px;letter-spacing:1.4px;text-transform:uppercase}.spacer{flex:1}header .muted{color:#d6dfeb}button{font:inherit;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:8px 12px;cursor:pointer;transition:.15s}button:hover{transform:translateY(-1px);box-shadow:0 3px 8px #17223516}button.primary{background:var(--orange);border-color:var(--orange);color:#fff;font-weight:650}button.navy{background:var(--navy);border-color:var(--navy);color:#fff}button.small{padding:5px 8px;font-size:12px}button:disabled{opacity:.5;cursor:not-allowed;transform:none}
-nav{display:flex;gap:5px;padding:9px max(12px,calc((100vw - 1450px)/2));background:#fff;border-bottom:1px solid var(--line);overflow-x:auto;position:sticky;top:0;z-index:5}nav button{border:0;background:transparent;color:var(--muted);white-space:nowrap}nav button.active{background:var(--navy);color:#fff}
-main{max-width:1450px;margin:auto;padding:20px}.login-wrap{max-width:980px;margin:40px auto;display:grid;grid-template-columns:1fr 1fr;gap:16px}.card{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:17px;margin-bottom:15px;box-shadow:0 4px 14px #192c4810}.card h2{font-size:16px;margin:0 0 13px}.card h3{font-size:14px;margin:0 0 9px}.sub{color:var(--muted);font-size:12px;margin-top:-7px;margin-bottom:13px}.field{margin:8px 0}.field label{display:block;font-size:12px;font-weight:650;color:var(--muted);margin:0 0 4px}input,select{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);min-width:0}input:focus,select:focus{outline:2px solid #a9bfdf;border-color:#7897c2}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}.grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;min-width:650px}th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);font-size:12px;vertical-align:middle}th{color:var(--muted);font-weight:700;background:#fafbfd;position:sticky;top:0;z-index:1}td .muted{display:block;font-size:11px;color:var(--muted)}.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px}.kpi{padding:15px;border:1px solid var(--line);border-radius:11px;background:#fff}.kpi strong{display:block;font-size:25px;line-height:1.2;color:var(--navy)}.kpi span{font-size:11px;color:var(--muted)}.decision{color:var(--muted);font-size:11px;margin-top:6px}.tag{display:inline-block;padding:3px 8px;border-radius:20px;background:#edf1f6;color:#34445d;font-size:11px;font-weight:650}.tag.green{background:#e6f4ec;color:#176b41}.tag.red{background:#fae9e8;color:#a52e2e}.tag.amber{background:#fff2d8;color:#93600c}.msg{padding:10px 12px;margin-top:10px;border-radius:8px;font-size:13px}.msg.ok{background:#e8f5ed;color:#176b41}.msg.err{background:#fcebea;color:#a52e2e}.msg.warn{background:#fff4dc;color:#8b5a0a}.hide{display:none!important}.muted{color:var(--muted)}.product{border:1px solid var(--line);border-radius:11px;padding:13px;background:#fff}.product b{display:block;margin-bottom:4px}.product .price{color:var(--navy);font-size:16px;font-weight:750}.cartline{display:grid;grid-template-columns:1fr auto;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.bar{display:flex;align-items:center;gap:10px;margin:7px 0;font-size:12px}.bar .track{height:10px;background:#edf1f6;border-radius:8px;flex:1;overflow:hidden}.bar .fill{height:100%;background:var(--navy);border-radius:8px}.badge{display:inline-block;padding:2px 7px;border-radius:5px;background:#f0f3f7;color:#586477;font-size:10px}.login-tabs{display:flex;gap:8px;margin-bottom:10px}.login-tabs button.selected{background:var(--navy);color:#fff}.footnote{font-size:11px;color:var(--muted);margin-top:12px}.pilltabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 14px}.pilltabs button{font-size:12px}
-@media(max-width:720px){header{padding:12px}.login-wrap{margin:16px;grid-template-columns:1fr}main{padding:12px}.grid.two,.grid.three{grid-template-columns:1fr}.card{padding:13px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}th,td{padding:7px 6px}nav{padding:8px}}
-</style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0B0A0F">
+<meta name="description" content="Qazaq Republic academic retail information system: connected shopping, customer relationships, inventory, supply chain and business intelligence.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Qazaq Republic — Everyday pieces. One connected business.">
+<meta property="og:description" content="A connected retail experience for customers, store teams and managers.">
+<meta property="og:image" content="/static/og-qazaq-republic.svg">
+<meta name="twitter:card" content="summary_large_image">
+<title>Qazaq Republic | Retail Business Information System</title>
+<link rel="preload" href="/static/tokens.css" as="style">
+<link rel="stylesheet" href="/static/tokens.css">
+<link rel="stylesheet" href="/static/globals.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebSite","name":"Qazaq Republic — Retail Business Information System","description":"Academic prototype demonstrating connected retail e-commerce, ERP, CRM, supply chain and business analytics."}
+</script>
 </head>
 <body>
-<header><div class="brand">QAZAQ REPUBLIC<small>Business information system</small></div><div class="spacer"></div><span id="who" class="muted"></span><button id="logout" class="hide" onclick="logout()">Sign out</button></header>
-<div id="login" class="login-wrap">
- <section class="card"><h2>Welcome to Qazaq Republic</h2><p class="sub">A unified system for orders, inventory, customer relationships and business decisions.</p>
-  <div class="login-tabs"><button id="tabSign" class="selected" onclick="authMode('signin')">Sign in</button><button id="tabReg" onclick="authMode('register')">Create account</button></div>
-  <div id="signForm"><div class="field"><label>Username</label><input id="lu" value="manager" autocomplete="username"></div><div class="field"><label>Password</label><input id="lp" type="password" value="manager123" autocomplete="current-password"></div><div class="actions"><button class="primary" onclick="login()">Sign in</button></div><div id="lm"></div></div>
-  <div id="regForm" class="hide"><div class="grid two"><div class="field"><label>Full name</label><input id="rn" placeholder="Your name"></div><div class="field"><label>Phone</label><input id="rp" placeholder="+7 7XX XXX XX XX"></div><div class="field"><label>City</label><input id="rc" value="Almaty"></div><div class="field"><label>Username</label><input id="ru" placeholder="At least 3 characters"></div><div class="field"><label>Password</label><input id="rpass" type="password" placeholder="At least 8 characters"></div></div><div class="actions"><button class="primary" onclick="register()">Create customer account</button></div><div id="rm"></div></div>
-  <p class="footnote">New customer demo: <b>customer / customer123</b>. Registration creates a separate customer account. Payments are simulated; no real money is charged.</p>
- </section>
- <section class="card"><h2>One connected information system</h2><div class="grid"><div><b>ERP & supply chain</b><p class="sub">Shared product, order, supplier and stock data. Replenishment creates purchase orders and updates inventory.</p></div><div><b>CRM & e-commerce</b><p class="sub">Customer accounts, mobile-friendly shopping, order tracking, customer segments and automatic VIP promotion.</p></div><div><b>BI & AI</b><p class="sub">Management KPIs support decisions; a weekly demand forecast helps plan stock purchases.</p></div></div><div class="msg warn">Demo dataset is synthetic and is not verified Qazaq Republic operational data.</div></section>
+<a id="skipLink" class="skip-link" href="#access">Skip to main content</a>
+<div class="scroll-progress" aria-hidden="true"><span id="scrollProgress"></span></div>
+<div class="vignette" aria-hidden="true"></div><div class="grain" aria-hidden="true"></div>
+<header>
+  <a id="brandHome" class="brand" href="#top" aria-label="Qazaq Republic home">QAZAQ REPUBLIC<span class="brand-mark" aria-hidden="true"></span><small>Retail · Culture · Connected systems</small></a>
+  <div class="spacer"></div>
+  <span class="header-note">Designed for movement · Kazakhstan</span>
+  <span id="who" class="muted" aria-live="polite"></span>
+  <button id="logout" class="hide ghost" type="button" onclick="logout()">Sign out</button>
+</header>
+<div id="login" class="login-shell">
+  <section class="brand-hero panel-cinematic" id="top" aria-labelledby="hero-title">
+    <div class="hero-copy">
+      <div class="chapter-marker">Q/R · Retail operating experience</div>
+      <h1 id="hero-title">Everyday pieces.<br><em>One connected business.</em></h1>
+      <p>Discover a modern retail experience where product, people and operations move as one. Shop the collection, follow your order, or step into the tools that keep every store in rhythm.</p>
+      <div class="hero-actions">
+        <a class="button primary" href="#access">Enter the experience <span aria-hidden="true">↗</span></a>
+        <a class="button ghost" href="#system-story">Explore the system</a>
+      </div>
+      <p class="hand-note" style="margin-top:1.35rem">Wear your own story. We’ll keep the rest in motion.</p>
+    </div>
+    <div class="hero-art" aria-hidden="true">
+      <div class="hero-stamp">Q/R<br>COLLECTION<br>ALMATY · KZ</div>
+      <svg class="hero-figure" viewBox="0 0 420 520" role="presentation" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="coat" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#F7F2E8"/><stop offset=".48" stop-color="#A89B8A"/><stop offset="1" stop-color="#34313A"/></linearGradient>
+          <linearGradient id="coatEdge" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#FFC97A" stop-opacity=".85"/><stop offset="1" stop-color="#FF2E88" stop-opacity=".08"/></linearGradient>
+        </defs>
+        <path d="M210 26 C300 40 350 120 354 212 C358 310 320 430 210 490 C100 430 62 310 66 212 C70 120 120 40 210 26Z" fill="none" stroke="#FFC97A" stroke-opacity=".22" stroke-width="2"/>
+        <path d="M210 54 C278 68 317 130 321 214 C325 297 291 398 210 452 C129 398 95 297 99 214 C103 130 142 68 210 54Z" fill="none" stroke="#F7F2E8" stroke-opacity=".13" stroke-dasharray="3 8"/>
+        <path d="M159 111 C171 78 245 76 261 112 L279 148 C308 158 330 180 339 214 L365 383 L300 405 L285 286 L294 480 L129 480 L138 286 L123 405 L55 383 L81 214 C90 180 112 158 141 148Z" fill="url(#coat)" stroke="url(#coatEdge)" stroke-width="3"/>
+        <path d="M160 111 C171 146 188 168 210 177 C233 166 250 144 261 112" fill="none" stroke="#0B0A0F" stroke-opacity=".5" stroke-width="8"/>
+        <path d="M210 177 L210 478 M177 211 L194 295 M243 211 L226 295" fill="none" stroke="#0B0A0F" stroke-opacity=".48" stroke-width="4"/>
+        <path d="M122 168 C153 192 171 218 180 248 M298 168 C267 192 249 218 240 248" fill="none" stroke="#F7F2E8" stroke-opacity=".3" stroke-width="2"/>
+        <path d="M139 286 L170 286 M250 286 L281 286" stroke="#0B0A0F" stroke-opacity=".65" stroke-width="3"/>
+        <path d="M92 214 L58 377 M328 214 L362 377" class="figure-edge" fill="none" stroke-width="2"/>
+        <path d="M148 124 C174 145 190 151 210 154 C230 151 246 145 272 124" fill="none" stroke="#FFC97A" stroke-opacity=".5" stroke-width="2"/>
+        <text x="210" y="345" text-anchor="middle" fill="#0B0A0F" fill-opacity=".72" font-size="20" font-family="Georgia" letter-spacing="6">Q / R</text>
+        <path d="M42 430 C94 405 118 414 150 440 M378 430 C326 405 302 414 270 440" fill="none" stroke="#FF7AB8" stroke-opacity=".28" stroke-width="2"/>
+      </svg>
+    </div>
+    <div class="hero-scroll" aria-hidden="true">Scroll to enter</div>
+  </section>
+
+  <div class="auth-grid" id="access">
+    <section class="card auth-card" aria-labelledby="access-title">
+      <div class="chapter-marker">Chapter 00 · Access</div>
+      <h2 id="access-title">Your next move starts here.</h2>
+      <p class="sub">Sign in to shop, manage store operations or explore the management dashboard.</p>
+      <div class="login-tabs" role="tablist" aria-label="Account access">
+        <button id="tabSign" class="selected" type="button" role="tab" aria-selected="true" aria-controls="signForm" onclick="authMode('signin')">Sign in</button>
+        <button id="tabReg" type="button" role="tab" aria-selected="false" aria-controls="regForm" onclick="authMode('register')">Create account</button>
+      </div>
+      <form id="signForm" role="tabpanel" aria-labelledby="tabSign" onsubmit="event.preventDefault();login()">
+        <div class="field"><label for="lu">Username</label><input id="lu" value="manager" autocomplete="username" required></div>
+        <div class="field"><label for="lp">Password</label><input id="lp" type="password" value="manager123" autocomplete="current-password" required></div>
+        <div class="actions"><button class="primary" type="submit">Sign in <span aria-hidden="true">→</span></button></div>
+        <div id="lm" role="status" aria-live="polite"></div>
+      </form>
+      <form id="regForm" class="hide" role="tabpanel" aria-labelledby="tabReg" onsubmit="event.preventDefault();register()">
+        <div class="grid two">
+          <div class="field"><label for="rn">Full name</label><input id="rn" placeholder="Your name" autocomplete="name" required minlength="2"></div>
+          <div class="field"><label for="rp">Phone</label><input id="rp" placeholder="+7 7XX XXX XX XX" autocomplete="tel" required></div>
+          <div class="field"><label for="rc">City</label><input id="rc" value="Almaty" autocomplete="address-level2" required></div>
+          <div class="field"><label for="ru">Username</label><input id="ru" placeholder="At least 3 characters" autocomplete="username" required minlength="3"></div>
+          <div class="field"><label for="rpass">Password</label><input id="rpass" type="password" placeholder="At least 8 characters" autocomplete="new-password" required minlength="8"></div>
+        </div>
+        <div class="actions"><button class="primary" type="submit">Create customer account</button></div>
+        <div id="rm" role="status" aria-live="polite"></div>
+      </form>
+      <p class="footnote">Demo customer: <b>customer / customer123</b>. Payments are simulated and do not charge real money.</p>
+    </section>
+
+    <section class="card system-card" id="system-story" aria-labelledby="system-title">
+      <div class="chapter-marker">Behind the collection · Connected retail</div>
+      <h2 id="system-title">More than a storefront.</h2>
+      <p class="sub">One connected system links the customer journey with the work happening behind every order.</p>
+      <div class="feature-card"><span class="feature-index">01 / OPERATIONS</span><h3>Stock with a pulse.</h3><p>ERP and supply chain connect products, store inventory, supplier lead times and replenishment orders.</p></div>
+      <div class="feature-card" style="margin-top:.7rem"><span class="feature-index">02 / RELATIONSHIPS</span><h3>Customers, remembered.</h3><p>CRM follows purchase history, customer segments and eligible loyalty promotions.</p></div>
+      <div class="feature-card" style="margin-top:.7rem"><span class="feature-index">03 / DECISIONS</span><h3>Insight into action.</h3><p>Business intelligence explains performance; AI-assisted forecasts help plan category demand.</p></div>
+      <div class="speech-note" role="note" aria-label="Qazaq Republic brand statement" style="margin-top:1rem"><p>“Every product has a journey. Every decision shapes what comes next.”</p></div>
+      <div class="msg warn">Academic prototype · Demo records are synthetic and are not verified company operating data.</div>
+    </section>
+  </div>
+
+  <section class="company-story" aria-label="The connected retail journey">
+    <article class="feature-card"><span class="feature-index">CHAPTER 01 · DISCOVER</span><h3>Find your fit.</h3><p>Browse the collection, search by category and select product variants before adding to the cart.</p></article>
+    <article class="feature-card"><span class="feature-index">CHAPTER 02 · FULFIL</span><h3>From cart to doorstep.</h3><p>Orders move through payment, packing, shipping and delivery, with stock reserved at checkout.</p></article>
+    <article class="feature-card"><span class="feature-index">CHAPTER 03 · EVOLVE</span><h3>Learn, replenish, repeat.</h3><p>Customer history, stock signals and demand forecasts support better retail decisions.</p></article>
+  </section>
 </div>
-<nav id="nav" class="hide"></nav><main id="main" class="hide"></main>
+<nav id="nav" class="hide" aria-label="Application sections"></nav>
+<main id="main" class="hide" tabindex="-1" aria-label="Application workspace"></main>
+<footer>
+  <div><strong>QAZAQ REPUBLIC</strong><div>Everyday pieces · Connected retail</div></div>
+  <div>Academic information-system prototype · Synthetic demo data · Test payments only</div>
+  <div class="status-stamp">Operations in motion</div>
+</footer>
 <script>
 const $=id=>document.getElementById(id);let S=null,CAT=null,CART=[];
 async function api(method,path,body){const r=await fetch('/api'+path,{method,headers:{'Content-Type':'application/json',...(S?{Authorization:'Bearer '+S.token}:{})},body:body?JSON.stringify(body):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.detail?(Array.isArray(j.detail)?j.detail.map(x=>x.msg).join('; '):j.detail):'Request failed ('+r.status+')');return j}
 const fmt=n=>n==null?'-':Number(n).toLocaleString('en-US');const msg=(id,t,type='ok')=>{if($(id))$(id).innerHTML=`<div class="msg ${type}">${esc(t)}</div>`};const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function authMode(mode){$('signForm').classList.toggle('hide',mode!=='signin');$('regForm').classList.toggle('hide',mode!=='register');$('tabSign').classList.toggle('selected',mode==='signin');$('tabReg').classList.toggle('selected',mode==='register')}
+function authMode(mode){$('signForm').classList.toggle('hide',mode!=='signin');$('regForm').classList.toggle('hide',mode!=='register');$('tabSign').classList.toggle('selected',mode==='signin');$('tabReg').classList.toggle('selected',mode==='register');$('tabSign').setAttribute('aria-selected',String(mode==='signin'));$('tabReg').setAttribute('aria-selected',String(mode==='register'))}
 async function login(){try{S=await api('POST','/login',{username:$('lu').value.trim(),password:$('lp').value});await startApp()}catch(e){msg('lm',e.message,'err')}}
 async function register(){try{const b={name:$('rn').value.trim(),phone:$('rp').value.trim(),city:$('rc').value.trim(),username:$('ru').value.trim(),password:$('rpass').value};await api('POST','/register',b);$('lu').value=b.username;$('lp').value=b.password;authMode('signin');await login()}catch(e){msg('rm',e.message,'err')}}
-async function startApp(){CAT=await api('GET','/catalog');$('login').classList.add('hide');$('nav').classList.remove('hide');$('main').classList.remove('hide');$('logout').classList.remove('hide');$('who').textContent=S.username+' · '+S.role+(S.store_id?' · store '+S.store_id:'');const menu={customer:[['shop','Shop'],['myorders','My orders']],operator:[['neworder','New order'],['stock','Stock check'],['orders','Orders'],['lowstock','Low stock'],['suppliers','Suppliers']],store:[['orders','Orders'],['lowstock','Low stock'],['stock','Stock check'],['suppliers','Suppliers'],['purchasing','Purchase orders']],manager:[['dash','Dashboard'],['orders','Orders'],['lowstock','Low stock'],['stock','Stock check'],['crm','CRM'],['suppliers','Suppliers'],['purchasing','Purchasing'],['ai','AI forecast'],['audit','Audit log']]};$('nav').innerHTML=menu[S.role].map(([k,n])=>`<button id="tab_${k}" onclick="show('${k}')">${n}</button>`).join('');show(menu[S.role][0][0])}
+async function startApp(){CAT=await api('GET','/catalog');$('login').classList.add('hide');$('nav').classList.remove('hide');$('main').classList.remove('hide');$('logout').classList.remove('hide');$('skipLink').href='#main';$('brandHome').href='#main';$('who').textContent=S.username+' · '+S.role+(S.store_id?' · store '+S.store_id:'');const menu={customer:[['shop','Shop'],['myorders','My orders']],operator:[['neworder','New order'],['stock','Stock check'],['orders','Orders'],['lowstock','Low stock'],['suppliers','Suppliers']],store:[['orders','Orders'],['lowstock','Low stock'],['stock','Stock check'],['suppliers','Suppliers'],['purchasing','Purchase orders']],manager:[['dash','Dashboard'],['orders','Orders'],['lowstock','Low stock'],['stock','Stock check'],['crm','CRM'],['suppliers','Suppliers'],['purchasing','Purchasing'],['ai','AI forecast'],['audit','Audit log']]};$('nav').innerHTML=menu[S.role].map(([k,n])=>`<button type="button" id="tab_${k}" aria-controls="main" onclick="show('${k}')">${n}</button>`).join('');show(menu[S.role][0][0])}
 function logout(){S=null;CAT=null;CART=[];location.reload()}
-function show(t){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.id==='tab_'+t));const f={shop,myorders,neworder,stock,orders,lowstock,dash,audit,crm,suppliers,purchasing,ai};f[t]()}
+function show(t){document.querySelectorAll('nav button').forEach(b=>{const active=b.id==='tab_'+t;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});const f={shop,myorders,neworder,stock,orders,lowstock,dash,audit,crm,suppliers,purchasing,ai};if(f[t]){f[t]();window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});setTimeout(observeReveals,0)}}
 const prodOpts=()=>CAT.products.map(p=>`<option value="${p.product_id}">${esc(p.name)} · ${fmt(p.price)} KZT</option>`).join('');
 const varOpts=pid=>CAT.variants.filter(v=>v.product_id==pid).map(v=>`<option value="${v.variant_id}">${esc(v.size)} / ${esc(v.colour)}</option>`).join('');
 const variant=v=>CAT.variants.find(x=>x.variant_id==v);const product=v=>CAT.products.find(x=>x.product_id==v.product_id);
-function shop(){const groups=[...new Set(CAT.products.map(p=>p.category))];$('main').innerHTML=`<section class="card"><h2>Online shop</h2><p class="sub">Browse the product catalogue and add items to your cart. Stock is reserved when you place the order.</p><div class="grid three"><div class="field"><label>Category</label><select id="catfilter" onchange="renderShop()"><option value="all">All categories</option>${groups.map(x=>`<option>${esc(x)}</option>`).join('')}</select></div><div class="field"><label>Search</label><input id="searchprod" placeholder="Search products" oninput="renderShop()"></div></div><div id="products" class="grid three"></div></section><section class="card"><h2>Your cart <span class="tag" id="cartcount">0 items</span></h2><div id="cartlines">Your cart is empty.</div><div id="carttotal" class="actions"></div><div id="checkoutmsg"></div></section>`;renderShop()}
-function renderShop(){const category=$('catfilter').value,query=$('searchprod').value.toLowerCase();$('products').innerHTML=CAT.products.filter(p=>(category==='all'||p.category===category)&&p.name.toLowerCase().includes(query)).map(p=>`<article class="product"><b>${esc(p.name)}</b><span class="badge">${esc(p.category)}</span><p class="price">${fmt(p.price)} KZT</p><div class="field"><label>Size / colour</label><select id="v_${p.product_id}">${varOpts(p.product_id)}</select></div><div class="field"><label>Quantity</label><input id="q_${p.product_id}" type="number" min="1" max="20" value="1"></div><button class="primary" onclick="addCart(${p.product_id})">Add to cart</button></article>`).join('')||'<p class="muted">No matching products.</p>'}
+function shop(){
+ const groups=[...new Set(CAT.products.map(p=>p.category))];
+ $('main').innerHTML=`
+  <section class="shop-hero panel-cinematic" aria-labelledby="collection-title">
+   <div><div class="chapter-marker">Chapter 01 · The collection</div><h1 id="collection-title">Made for the <em>everyday.</em></h1><p>Explore Qazaq Republic's demo collection. Choose a fit, find your colour and let the system take care of the journey from stock reservation to delivery.</p><div class="actions"><span class="status-stamp">${CAT.products.length} catalogue products</span><span class="tag">KZT · Test checkout</span></div></div>
+   <div class="shop-emblem" aria-hidden="true"><span>Q/R</span></div>
+  </section>
+  <div class="shop-layout">
+   <section class="card shop-catalog" aria-labelledby="catalog-title">
+    <div class="section-head"><div><div class="chapter-marker">Select your next layer</div><h2 id="catalog-title">The catalogue</h2></div><p>Product visuals are editorial placeholders in this academic prototype; names, categories, prices and variants come from the shared database.</p></div>
+    <div class="shop-toolbar"><div class="field"><label for="catfilter">Category</label><select id="catfilter" onchange="renderShop()"><option value="all">All categories</option>${groups.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('')}</select></div><div class="field"><label for="searchprod">Search the collection</label><input id="searchprod" type="search" placeholder="Search products or styles" oninput="renderShop()"></div></div>
+    <div class="chapter-divider" aria-hidden="true"><span></span></div>
+    <div id="products" class="product-grid" aria-live="polite"></div>
+   </section>
+   <aside class="card cart-panel" aria-labelledby="cart-title">
+    <div class="chapter-marker">Your selection</div><h2 id="cart-title">The cart <span class="tag" id="cartcount">0 items</span></h2>
+    <p class="sub">Your selected pieces stay here until you place the order.</p>
+    <div id="cartlines">Your cart is empty.</div><div id="carttotal" class="actions"></div><div id="checkoutmsg" role="status" aria-live="polite"></div>
+    <p class="footnote">Eligible VIP promotions are applied automatically by CRM. Payment is simulated; no real money is charged.</p>
+   </aside>
+  </div>`;
+ renderShop();
+}
+function renderShop(){
+ const category=$('catfilter').value,query=$('searchprod').value.toLowerCase().trim();
+ const matches=CAT.products.filter(p=>(category==='all'||p.category===category)&&(`${p.name} ${p.category}`).toLowerCase().includes(query));
+ $('products').innerHTML=matches.map((p,index)=>`<article class="product product-card">
+  <div class="product-art" data-index="${index%4}" aria-hidden="true"><span class="art-top"><span>Q/R · ${String(p.product_id).padStart(3,'0')}</span><span>FIELD SERIES</span></span><div class="garment-shape"></div><span class="art-bottom"><span>${esc(p.category)}</span><span>ALMATY / KZ</span></span></div>
+  <div class="product-details"><span class="badge">${esc(p.category)}</span><b>${esc(p.name)}</b><p class="price">${fmt(p.price)} ₸</p>
+   <div class="field"><label for="v_${p.product_id}">Size / colour</label><select id="v_${p.product_id}" aria-label="Size and colour for ${esc(p.name)}">${varOpts(p.product_id)}</select></div>
+   <div class="field"><label for="q_${p.product_id}">Quantity</label><input id="q_${p.product_id}" type="number" min="1" max="20" value="1" inputmode="numeric"></div>
+   <button class="primary" type="button" onclick="addCart(${p.product_id})">Add to cart <span aria-hidden="true">＋</span></button>
+  </div>
+ </article>`).join('')||'<div class="msg warn">No matching pieces. Try another category or search term.</div>';
+}
 function addCart(pid){const vid=+$('v_'+pid).value,q=Math.max(1,Math.min(20,+$('q_'+pid).value||1));const existing=CART.find(x=>x.variant_id===vid);if(existing)existing.quantity=Math.min(20,existing.quantity+q);else CART.push({variant_id:vid,quantity:q});renderCart();}
 function renderCart(){if(!$('cartlines'))return;$('cartcount').textContent=CART.reduce((a,x)=>a+x.quantity,0)+' items';if(!CART.length){$('cartlines').textContent='Your cart is empty.';$('carttotal').innerHTML='';return}let total=0;$('cartlines').innerHTML=CART.map((x,i)=>{const v=variant(x.variant_id),p=product(v),line=p.price*x.quantity;total+=line;return `<div class="cartline"><div><b>${esc(p.name)}</b><div class="muted">${esc(v.size)} / ${esc(v.colour)} · ${fmt(p.price)} KZT each</div></div><div><b>${fmt(line)} KZT</b><div class="actions"><button class="small" onclick="changeQty(${i},-1)">−</button><span>${x.quantity}</span><button class="small" onclick="changeQty(${i},1)">+</button><button class="small" onclick="removeCart(${i})">Remove</button></div></div></div>`}).join('');$('carttotal').innerHTML=`<b>Subtotal: ${fmt(total)} KZT</b><span class="muted"> · Any eligible VIP discount is applied automatically at checkout.</span><button class="primary" onclick="checkout()">Place order</button>`}
 function changeQty(i,d){CART[i].quantity=Math.max(1,Math.min(20,CART[i].quantity+d));renderCart()}function removeCart(i){CART.splice(i,1);renderCart()}
@@ -95,5 +221,33 @@ async function purchasing(){try{const r=await api('GET','/purchase-orders');$('m
 async function receivePO(id){try{await api('PATCH',`/purchase-orders/${id}/receive`,{});purchasing()}catch(e){alert(e.message)}}
 async function ai(){try{const d=await api('GET','/ai/forecast');const cats=[...new Set(d.forecast.map(x=>x.category))];$('main').innerHTML=`<section class="card"><h2>AI-assisted demand forecast</h2><p class="sub">${esc(d.model)} · trained on ${d.training_weeks} weeks of historical demand · 4-week horizon</p><div class="msg warn">${esc(d.note)}</div><div class="scroll" style="margin-top:12px"><table><tr><th>Category</th><th>Week +1</th><th>Week +2</th><th>Week +3</th><th>Week +4</th></tr>${cats.map(cat=>`<tr><td><b>${esc(cat)}</b></td>${[1,2,3,4].map(h=>`<td>${fmt(d.forecast.find(x=>x.category===cat&&x.horizon_week===h)?.forecast_units)} units</td>`).join('')}</tr>`).join('')}</table></div><h3 style="margin-top:18px">Model validation</h3><div class="grid three"><div class="kpi"><strong>${d.metrics.mae_model??'—'}</strong><span>Model MAE</span></div><div class="kpi"><strong>${d.metrics.mae_naive??'—'}</strong><span>Naive baseline MAE</span></div><div class="kpi"><strong>${d.metrics.improvement??'—'}%</strong><span>Improvement vs naive</span></div></div><p class="footnote">Business use: compare the forecast with current stock, then create replenishment orders before seasonal demand peaks.</p></section>`}catch(e){$('main').innerHTML=`<div class="msg err">${esc(e.message)}</div>`}}
 async function audit(){try{const r=await api('GET','/audit');$('main').innerHTML=`<section class="card"><h2>Audit log</h2><p class="sub">Recent business actions recorded by the system.</p><div class="scroll"><table><tr><th>Timestamp</th><th>User</th><th>Action</th><th>Details</th></tr>${r.map(x=>`<tr><td>${x.at}</td><td>${esc(x.user)}</td><td>${esc(x.action)}</td><td>${esc(x.detail)}</td></tr>`).join('')}</table></div></section>`}catch(e){$('main').innerHTML=`<div class="msg err">${esc(e.message)}</div>`}}
+
+// Motion layer: progressive enhancement only; the page remains fully usable without observers.
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+let revealObserver = null;
+function observeReveals(){
+  if(reduceMotion.matches){document.querySelectorAll('#main .card,#main .kpi,#main .product,#main .shop-hero').forEach(el=>el.classList.add('is-visible'));return}
+  if(!('IntersectionObserver' in window)){document.querySelectorAll('#main .card,#main .kpi,#main .product,#main .shop-hero').forEach(el=>el.classList.add('is-visible'));return}
+  if(!revealObserver) revealObserver=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting){entry.target.classList.add('is-visible');revealObserver.unobserve(entry.target)}}),{threshold:.08,rootMargin:'0px 0px -24px 0px'});
+  document.querySelectorAll('#main .card:not(.reveal-ready),#main .kpi:not(.reveal-ready),#main .product:not(.reveal-ready),#main .shop-hero:not(.reveal-ready)').forEach(el=>{el.classList.add('reveal-ready');revealObserver.observe(el)});
+}
+let motionFrame=0;
+function updateScrollEffects(){
+  if(motionFrame)return;
+  motionFrame=requestAnimationFrame(()=>{
+    motionFrame=0;
+    const scrollable=document.documentElement.scrollHeight-window.innerHeight;
+    const progress=scrollable>0?Math.min(1,window.scrollY/scrollable):0;
+    const bar=$('scrollProgress');if(bar)bar.style.width=(progress*100)+'%';
+    if(!reduceMotion.matches){const hero=document.querySelector('.brand-hero');if(hero)hero.style.setProperty('--scroll-parallax',Math.min(window.scrollY*.16,90)+'px')}
+  });
+}
+window.addEventListener('scroll',updateScrollEffects,{passive:true});
+window.addEventListener('resize',updateScrollEffects,{passive:true});
+if(reduceMotion.addEventListener)reduceMotion.addEventListener('change',()=>{if(reduceMotion.matches){document.documentElement.style.setProperty('--scroll-parallax','0px');document.querySelectorAll('.reveal-ready').forEach(el=>el.classList.add('is-visible'))}});
+const mainObserver=new MutationObserver(()=>observeReveals());
+if($('main'))mainObserver.observe($('main'),{childList:true,subtree:true});
+observeReveals();updateScrollEffects();
+
 </script>
 </body></html>

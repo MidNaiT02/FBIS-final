@@ -41,6 +41,15 @@ A customer can also create an account from the sign-in page. Do not reuse these 
 | Audit and backup | Recent business-action audit log and manager-triggered SQLite backup. |
 | ERP sales and stock ledger | Live paid-sales/pending-checkout totals plus a stock movement ledger that records before/after quantities for every app-managed stock change. |
 
+
+## 2A. Qazaq Republic visual experience
+
+The active application frontend is `static/index.html`, served by the existing FastAPI app. It has been adapted into an editorial retail experience with a hand-made ink/paper layer and restrained cinematic amber/shimmer lighting. The customer landing page introduces the collection and role-based access; after authentication, the original customer, store and manager workflows remain connected to the same `/api/*` endpoints.
+
+Frontend styling is split into `static/tokens.css` (single source of truth for palette, typography, spacing and motion) and `static/globals.css` (responsive layout and reusable visual components). `static/og-qazaq-republic.svg` is the custom social preview image. Dynamic `/robots.txt` and `/sitemap.xml` routes are also provided. Product artwork is a decorative CSS placeholder because no real product photography was supplied; product names, categories, variants and prices come from the database API.
+
+See [DESIGN.md](DESIGN.md) for the design-system mapping and [FRONTEND_ACCEPTANCE.md](FRONTEND_ACCEPTANCE.md) for the six adapted stages, measured text contrast and the remaining browser/Lighthouse checks.
+
 ## 3. Main user journey for the defence
 
 1. Sign in as a customer or register a new customer account.
@@ -59,6 +68,7 @@ From the project root:
 
 ```bash
 python -m py_compile app.py data.py analysis.py business_case.py forecast.py diagrams.py
+python -m unittest tests.test_frontend -v
 python test_app.py
 python validate_database.py
 python analysis.py
@@ -93,6 +103,9 @@ To rebuild the generated historical data from scratch, run `python data.py` from
 - `BUSINESS_CASE_SUMMARY.md` — illustrative financial case and assumptions.
 - `DATABASE_DESIGN.md` — database data dictionary, ERD relationships, constraints, transactions and SQL examples.
 - `ABILKAIYR_DEFENSE_NOTES.md` — Data & ERP ownership, demonstration steps, defence speech and likely questions.
+- `DESIGN.md` — Qazaq Republic design-system and component mapping.
+- `FRONTEND_ACCEPTANCE.md` — adapted six-stage checklist, contrast measurements and audit limitations.
+- `tests/test_frontend.py` — static frontend acceptance checks.
 - `validate_database.py` — command-line data and integrity validator.
 - `figures/` — architecture, updated ERD, BPMN, dashboard, SQL and forecast figures.
 

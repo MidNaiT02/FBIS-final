@@ -14,8 +14,8 @@ import sqlite3
 from datetime import datetime, timedelta
 from typing import Optional
 
-from fastapi import Depends, FastAPI, Header, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.responses import FileResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -911,3 +911,22 @@ app.mount("/static", StaticFiles(directory=os.path.join(BASE, "static")), name="
 @app.get("/")
 def index():
     return FileResponse(os.path.join(BASE, "static", "index.html"))
+
+
+@app.get("/robots.txt", response_class=PlainTextResponse)
+def robots_txt():
+    # Keep API and operational endpoints out of search-engine indexing.
+    return "User-agent: *\nAllow: /$\nDisallow: /api/\nAllow: /static/\nSitemap: /sitemap.xml\n"
+
+
+@app.get("/sitemap.xml")
+def sitemap_xml(request: Request):
+    # Use the incoming host so deployments do not need a hard-coded domain.
+    base = str(request.base_url).rstrip("/")
+    xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+        f'<url><loc>{base}/</loc><changefreq>weekly</changefreq></url>'
+        '</urlset>'
+    )
+    return Response(content=xml, media_type="application/xml")

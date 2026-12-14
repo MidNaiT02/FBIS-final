@@ -36,3 +36,16 @@
 - Added database indexes and migration-level triggers for core nonnegative/positive value rules.
 - Made `data.py` resolve output paths relative to its own file and added database integrity/foreign-key validation after data generation.
 - Added `DATABASE_DESIGN.md`, `validate_database.py`, updated ERD, and regression tests for stock ledger and live sales summaries.
+
+## 2026-12-14 — Qazaq Republic visual experience adaptation
+
+- Reworked the active `static/index.html` experience from a plain admin-style landing screen into an editorial Qazaq Republic retail entry page.
+- Added a cohesive ink/paper + amber/teal + restrained shimmer visual system in `static/tokens.css` and `static/globals.css`.
+- Added an original abstract garment hero illustration, retail journey chapters, brand speech-note, role access section and academic prototype disclosure.
+- Restyled the authenticated customer shop with editorial product placeholder art, category/search filters, size/colour variants and a responsive cart layout; all catalogue and transaction data still come from existing API endpoints.
+- Re-themed operational, CRM, BI, AI, supplier, purchasing and audit views through shared components without changing backend business logic.
+- Added skip link, explicit access-form labels/required states, tab semantics, live feedback regions, active navigation state, visible keyboard focus, high-contrast and reduced-motion styles.
+- Added scroll progress, restrained hero parallax and IntersectionObserver reveals with reduced-motion fallback.
+- Added Open Graph/Twitter metadata, `static/og-qazaq-republic.svg`, `/robots.txt` and `/sitemap.xml`.
+- Added `.gitignore`, `DESIGN.md`, `FRONTEND_ACCEPTANCE.md` and 11 static frontend acceptance tests in `tests/test_frontend.py`.
+- Validation: frontend acceptance tests passed; inline JS syntax passed; existing integration tests passed; SQLite validation passed; CSS syntax parsed without errors; key page/assets/API HTTP checks returned 200. Lighthouse and full browser visual review remain unverified because Chromium navigation is blocked in the build environment.

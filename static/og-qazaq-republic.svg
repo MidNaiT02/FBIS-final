@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <radialGradient id="warm" cx="78%" cy="24%" r="60%"><stop stop-color="#F2A65A" stop-opacity=".28"/><stop offset="1" stop-color="#0B0A0F" stop-opacity="0"/></radialGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#F7F2E8"/><stop offset=".48" stop-color="#A89B8A"/><stop offset="1" stop-color="#34313A"/></linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="#0B0A0F"/><rect width="1200" height="630" fill="url(#warm)"/>
+  <path d="M0 510 Q300 420 530 550 T1200 470" fill="none" stroke="#1C4A57" stroke-width="2" opacity=".8"/>
+  <path d="M835 70 C1010 100 1080 230 1060 360 C1040 480 970 550 850 590 C730 550 660 480 640 360 C620 230 690 100 835 70Z" fill="none" stroke="#FFC97A" stroke-opacity=".3" stroke-width="3"/>
+  <path d="M835 120 C930 140 970 230 950 350 L980 510 L690 510 L720 350 C700 230 740 140 835 120Z" fill="url(#metal)" opacity=".72"/>
+  <path d="M835 190 L835 510 M755 270 L915 270" stroke="#0B0A0F" stroke-opacity=".5" stroke-width="5"/>
+  <text x="90" y="140" fill="#FFC97A" font-family="monospace" font-size="21" letter-spacing="8">KAZAKHSTAN · RETAIL SYSTEM</text>
+  <text x="90" y="280" fill="#F7F2E8" font-family="Georgia,serif" font-size="70" letter-spacing="5">QAZAQ</text>
+  <text x="90" y="365" fill="#F7F2E8" font-family="Georgia,serif" font-size="70" letter-spacing="5">REPUBLIC</text>
+  <text x="94" y="430" fill="#C8C0B5" font-family="Arial,sans-serif" font-size="25">Everyday pieces. One connected business.</text>
+  <text x="94" y="535" fill="#F2A65A" font-family="monospace" font-size="18" letter-spacing="5">ERP / E-COMMERCE / CRM / BI / AI</text>
+</svg>
