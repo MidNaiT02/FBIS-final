@@ -27,3 +27,12 @@
 - The project still uses synthetic data and staff demo credentials.
 - Payments are simulated; suppliers and lead times are sample records; no external provider APIs are connected.
 - Backup remains manual. Deployment hardening is still required before production use.
+
+## Abilkaiyr ERP/database completion
+
+- Added `InventoryMovements` stock ledger with opening snapshots and transactional records for sales reservations, order cancellations, supplier receipts and manual stock adjustments.
+- Added live ERP summary (`/api/erp/summary`) so paid sales and pending checkout value reflect current-day transactions independently of the historical delivered-revenue BI KPIs.
+- Added role-scoped inventory movement history (`/api/inventory/movements`).
+- Added database indexes and migration-level triggers for core nonnegative/positive value rules.
+- Made `data.py` resolve output paths relative to its own file and added database integrity/foreign-key validation after data generation.
+- Added `DATABASE_DESIGN.md`, `validate_database.py`, updated ERD, and regression tests for stock ledger and live sales summaries.

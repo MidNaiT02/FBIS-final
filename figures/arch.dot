@@ -8,7 +8,7 @@ subgraph cluster_users { label="Users / roles"; style="rounded"; color="#7F7F7F"
   mg [label="Manager\nCRM / BI / audit"]; }
 subgraph cluster_app { label="Implemented prototype"; style="rounded,filled"; fillcolor="#F1F4F9"; color="#2F5496"; fontsize=10;
   app [label="FastAPI web application\ncustomer catalogue + cart, order lifecycle, test payment, stock, CRM, procurement", fillcolor="#FFF4D6"];
-  db [label="SQLite database\n15 business tables + audit log", shape=cylinder, fillcolor="#FFF4D6"];
+  db [label="SQLite database\n16 operational tables + audit log", shape=cylinder, fillcolor="#FFF4D6"];
   bi [label="BI + AI\nKPI dashboard + four-week Ridge forecast", fillcolor="#FFF4D6"]; }
 subgraph cluster_future { label="Future integrations — not implemented"; style="rounded,dashed"; color="#B7791F"; fontsize=10;
   msg [label="Email / SMS notifications", style="rounded,dashed,filled", fillcolor="#FFF9EB"];

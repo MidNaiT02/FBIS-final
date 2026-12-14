@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field
 BASE = os.path.dirname(os.path.abspath(__file__))
 DB = os.environ.get("QR_DB", os.path.join(BASE, "data", "qazaq_republic.db"))
 P0, P1 = os.environ.get("QR_P0", "2025-12-01"), os.environ.get("QR_P1", "2026-12-01")
-app = FastAPI(title="Qazaq Republic Information System", version="2.0")
+app = FastAPI(title="Qazaq Republic Information System", version="2.1")
 
 USERS = {
     "operator": dict(password="operator123", role="operator", store_id=None),
@@ -64,6 +64,17 @@ def password_matches(password: str, encoded: str) -> bool:
 
 def audit(c, user, action, detail):
     c.execute("INSERT INTO AuditLog(at,user,action,detail) VALUES(?,?,?,?)", (now(), user, action, detail))
+
+
+def record_stock_movement(c, *, store_id, variant_id, movement_type, quantity_delta,
+                          stock_before, stock_after, reference_type, reference_id, user):
+    """Write a stock ledger row in the same transaction as its inventory update."""
+    c.execute("""INSERT INTO InventoryMovements(
+        store_id,variant_id,movement_type,quantity_delta,stock_before,stock_after,
+        reference_type,reference_id,created_at,created_by)
+        VALUES(?,?,?,?,?,?,?,?,?,?)""",
+        (store_id, variant_id, movement_type, quantity_delta, stock_before, stock_after,
+         reference_type, reference_id, now(), user))
 
 
 def _seed_suppliers(c):
@@ -121,6 +132,67 @@ def migrate():
     c.execute("""CREATE TABLE IF NOT EXISTS Payments(
         payment_id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER NOT NULL UNIQUE REFERENCES Orders(order_id),
         method TEXT NOT NULL, status TEXT NOT NULL, amount INTEGER NOT NULL, paid_at TEXT)""")
+    c.execute("""CREATE TABLE IF NOT EXISTS InventoryMovements(
+        movement_id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL REFERENCES Stores(store_id),
+        variant_id INTEGER NOT NULL REFERENCES ProductVariants(variant_id),
+        movement_type TEXT NOT NULL CHECK(movement_type IN
+            ('opening_balance','sale_reservation','order_cancellation','purchase_receipt','manual_adjustment')),
+        quantity_delta INTEGER NOT NULL,
+        stock_before INTEGER NOT NULL CHECK(stock_before>=0),
+        stock_after INTEGER NOT NULL CHECK(stock_after>=0),
+        reference_type TEXT NOT NULL,
+        reference_id INTEGER,
+        created_at TEXT NOT NULL,
+        created_by TEXT NOT NULL,
+        CHECK(quantity_delta=stock_after-stock_before))""")
+    # Backfill one explicitly-labelled opening snapshot for every store/variant pair.
+    # This establishes the ledger baseline without pretending to reconstruct missing history.
+    if c.execute("SELECT COUNT(*) FROM InventoryMovements").fetchone()[0] == 0:
+        c.execute("""INSERT INTO InventoryMovements(
+            store_id,variant_id,movement_type,quantity_delta,stock_before,stock_after,
+            reference_type,reference_id,created_at,created_by)
+            SELECT store_id,variant_id,'opening_balance',stock_qty,0,stock_qty,
+                   'opening_stock_snapshot',NULL,'2000-01-01 00:00:00','system'
+            FROM Inventory""")
+    # Indexes support common joins and management lookups as the sample grows.
+    for statement in (
+        "CREATE INDEX IF NOT EXISTS ix_orders_customer_created ON Orders(customer_id,created_at)",
+        "CREATE INDEX IF NOT EXISTS ix_orders_status_payment_created ON Orders(status,payment_status,created_at)",
+        "CREATE INDEX IF NOT EXISTS ix_orderitems_order ON OrderItems(order_id)",
+        "CREATE INDEX IF NOT EXISTS ix_orderitems_variant ON OrderItems(variant_id)",
+        "CREATE INDEX IF NOT EXISTS ix_variants_product ON ProductVariants(product_id)",
+        "CREATE INDEX IF NOT EXISTS ix_inventory_variant_store ON Inventory(variant_id,store_id)",
+        "CREATE INDEX IF NOT EXISTS ix_movements_store_variant_date ON InventoryMovements(store_id,variant_id,movement_id DESC)",
+    ):
+        c.execute(statement)
+    # Defensive triggers also protect older databases whose original tables predate CHECK constraints.
+    c.executescript("""
+    CREATE TRIGGER IF NOT EXISTS trg_inventory_nonnegative_insert
+    BEFORE INSERT ON Inventory WHEN NEW.stock_qty < 0 OR NEW.reorder_level < 0
+    BEGIN SELECT RAISE(ABORT, 'inventory quantities cannot be negative'); END;
+    CREATE TRIGGER IF NOT EXISTS trg_inventory_nonnegative_update
+    BEFORE UPDATE OF stock_qty,reorder_level ON Inventory WHEN NEW.stock_qty < 0 OR NEW.reorder_level < 0
+    BEGIN SELECT RAISE(ABORT, 'inventory quantities cannot be negative'); END;
+    CREATE TRIGGER IF NOT EXISTS trg_orderitem_positive_insert
+    BEFORE INSERT ON OrderItems WHEN NEW.quantity <= 0 OR NEW.unit_price < 0
+    BEGIN SELECT RAISE(ABORT, 'order item quantity must be positive and price nonnegative'); END;
+    CREATE TRIGGER IF NOT EXISTS trg_orderitem_positive_update
+    BEFORE UPDATE OF quantity,unit_price ON OrderItems WHEN NEW.quantity <= 0 OR NEW.unit_price < 0
+    BEGIN SELECT RAISE(ABORT, 'order item quantity must be positive and price nonnegative'); END;
+    CREATE TRIGGER IF NOT EXISTS trg_product_price_nonnegative_insert
+    BEFORE INSERT ON Products WHEN NEW.price < 0
+    BEGIN SELECT RAISE(ABORT, 'product price cannot be negative'); END;
+    CREATE TRIGGER IF NOT EXISTS trg_product_price_nonnegative_update
+    BEFORE UPDATE OF price ON Products WHEN NEW.price < 0
+    BEGIN SELECT RAISE(ABORT, 'product price cannot be negative'); END;
+    CREATE TRIGGER IF NOT EXISTS trg_inventory_movements_no_update
+    BEFORE UPDATE ON InventoryMovements
+    BEGIN SELECT RAISE(ABORT, 'inventory movement history is append-only'); END;
+    CREATE TRIGGER IF NOT EXISTS trg_inventory_movements_no_delete
+    BEFORE DELETE ON InventoryMovements
+    BEGIN SELECT RAISE(ABORT, 'inventory movement history is append-only'); END;
+    """)
     # Enforce the original one-return-record-per-order-item rule on older databases.
     has_unique_return_key = False
     for idx in c.execute("PRAGMA index_list(Returns)").fetchall():
@@ -342,8 +414,12 @@ def create_order(b: NewOrder, u=Depends(auth)):
         for vid, qty in quantities.items():
             v = details[vid]
             c.execute("INSERT INTO OrderItems(order_id,variant_id,quantity,unit_price) VALUES(?,?,?,?)", (oid, vid, qty, v["price"]))
-            left = stock_rows[vid]["stock_qty"] - qty
+            before = stock_rows[vid]["stock_qty"]
+            left = before - qty
             c.execute("UPDATE Inventory SET stock_qty=? WHERE store_id=? AND variant_id=?", (left, best["store_id"], vid))
+            record_stock_movement(c, store_id=best["store_id"], variant_id=vid,
+                movement_type="sale_reservation", quantity_delta=-qty, stock_before=before,
+                stock_after=left, reference_type="order", reference_id=oid, user=u["username"])
         if pay_status == "paid":
             c.execute("INSERT INTO Payments(order_id,method,status,amount,paid_at) VALUES(?,?,?,?,?)", (oid, "staff_demo", "paid", total, now()))
         audit(c, u["username"], "order_created", f"order {oid}, {len(quantities)} variant(s), store {best['store_id']}, total {total}, promo {promo['code'] if promo else 'none'}")
@@ -447,7 +523,15 @@ def set_status(oid: int, b: Status, u=Depends(auth)):
             if o["status"] not in ("new", "packed"):
                 raise HTTPException(409, "Only new or packed orders can be cancelled")
             for it in c.execute("SELECT variant_id,quantity FROM OrderItems WHERE order_id=?", (oid,)).fetchall():
-                c.execute("UPDATE Inventory SET stock_qty=stock_qty+? WHERE store_id=? AND variant_id=?", (it["quantity"], o["store_id"], it["variant_id"]))
+                current = c.execute("SELECT stock_qty FROM Inventory WHERE store_id=? AND variant_id=?", (o["store_id"], it["variant_id"])).fetchone()
+                if current is None:
+                    raise HTTPException(409, "Inventory record is missing; cannot safely restore stock")
+                before = current["stock_qty"]
+                after = before + it["quantity"]
+                c.execute("UPDATE Inventory SET stock_qty=? WHERE store_id=? AND variant_id=?", (after, o["store_id"], it["variant_id"]))
+                record_stock_movement(c, store_id=o["store_id"], variant_id=it["variant_id"],
+                    movement_type="order_cancellation", quantity_delta=it["quantity"], stock_before=before,
+                    stock_after=after, reference_type="order", reference_id=oid, user=u["username"])
             c.execute("UPDATE Orders SET status='cancelled',payment_status=CASE WHEN payment_status='paid' THEN payment_status ELSE 'cancelled' END WHERE order_id=?", (oid,))
         else:
             if NEXT.get(o["status"]) != b.status:
@@ -522,12 +606,72 @@ class Restock(BaseModel):
 def set_stock(b: Restock, u=Depends(auth)):
     need(u, "store")
     c = db()
-    r = c.execute("UPDATE Inventory SET stock_qty=? WHERE store_id=? AND variant_id=?", (b.stock_qty, u["store_id"], b.variant_id))
-    if r.rowcount == 0:
-        c.close(); raise HTTPException(404, "Variant not stocked in your store")
-    audit(c, u["username"], "stock_set", f"variant {b.variant_id} -> {b.stock_qty}")
-    c.commit(); c.close()
-    return dict(ok=True)
+    try:
+        c.execute("BEGIN IMMEDIATE")
+        row = c.execute("SELECT stock_qty FROM Inventory WHERE store_id=? AND variant_id=?", (u["store_id"], b.variant_id)).fetchone()
+        if row is None:
+            raise HTTPException(404, "Variant not stocked in your store")
+        before = row["stock_qty"]
+        delta = b.stock_qty - before
+        c.execute("UPDATE Inventory SET stock_qty=? WHERE store_id=? AND variant_id=?", (b.stock_qty, u["store_id"], b.variant_id))
+        record_stock_movement(c, store_id=u["store_id"], variant_id=b.variant_id,
+            movement_type="manual_adjustment", quantity_delta=delta, stock_before=before,
+            stock_after=b.stock_qty, reference_type="manual_adjustment", reference_id=None, user=u["username"])
+        audit(c, u["username"], "stock_set", f"variant {b.variant_id}: {before} -> {b.stock_qty}")
+        c.commit()
+        return dict(ok=True, previous_stock=before, stock_qty=b.stock_qty, quantity_delta=delta)
+    except HTTPException:
+        c.rollback(); raise
+    finally:
+        c.close()
+
+
+@app.get("/api/erp/summary")
+def erp_summary(u=Depends(auth)):
+    """Live ERP totals; unlike the historical BI KPIs, this view includes today's transactions."""
+    need(u, "manager", "operator")
+    c = db()
+    try:
+        sales = c.execute("""SELECT
+            COALESCE(SUM(CASE WHEN payment_status='paid' AND status!='cancelled' THEN total ELSE 0 END),0) AS paid_sales_total,
+            COALESCE(SUM(CASE WHEN payment_status='pending' AND status!='cancelled' THEN total ELSE 0 END),0) AS pending_checkout_value,
+            COUNT(CASE WHEN status!='cancelled' THEN 1 END) AS active_orders,
+            COUNT(CASE WHEN payment_status='paid' AND status!='cancelled' THEN 1 END) AS paid_orders
+            FROM Orders""").fetchone()
+        stock = c.execute("""SELECT COALESCE(SUM(i.stock_qty),0) AS units_on_hand,
+            COALESCE(SUM(i.stock_qty*p.price),0) AS retail_stock_value,
+            COUNT(*) AS stocked_variants,
+            SUM(CASE WHEN i.stock_qty<=i.reorder_level THEN 1 ELSE 0 END) AS low_stock_rows
+            FROM Inventory i JOIN ProductVariants v ON v.variant_id=i.variant_id
+            JOIN Products p ON p.product_id=v.product_id""").fetchone()
+        return {**dict(sales), **dict(stock),
+                "currency": "KZT", "sales_definition": "Paid, non-cancelled orders; all-time operational total",
+                "stock_value_definition": "Estimated retail value at current catalogue prices, not supplier cost"}
+    finally:
+        c.close()
+
+
+@app.get("/api/inventory/movements")
+def inventory_movements(limit: int = 25, variant_id: Optional[int] = None, u=Depends(auth)):
+    need(u, "manager", "operator", "store")
+    limit = max(1, min(limit, 100))
+    c = db()
+    try:
+        query = """SELECT m.movement_id,m.created_at,m.movement_type,m.quantity_delta,
+            m.stock_before,m.stock_after,m.reference_type,m.reference_id,m.created_by,
+            s.name AS store,p.name AS product,v.size,v.colour
+            FROM InventoryMovements m JOIN Stores s ON s.store_id=m.store_id
+            JOIN ProductVariants v ON v.variant_id=m.variant_id
+            JOIN Products p ON p.product_id=v.product_id WHERE 1=1"""
+        args = []
+        if variant_id is not None:
+            query += " AND m.variant_id=?"; args.append(variant_id)
+        if u["role"] == "store":
+            query += " AND m.store_id=?"; args.append(u["store_id"])
+        query += " ORDER BY m.movement_id DESC LIMIT ?"; args.append(limit)
+        return [dict(row) for row in c.execute(query, args)]
+    finally:
+        c.close()
 
 
 @app.get("/api/suppliers")
@@ -610,7 +754,15 @@ def receive_purchase_order(poid: int, u=Depends(auth)):
         if po["status"] != "ordered":
             raise HTTPException(409, "Only ordered purchase orders can be received")
         for item in c.execute("SELECT variant_id,quantity FROM PurchaseOrderItems WHERE purchase_order_id=?", (poid,)).fetchall():
-            c.execute("UPDATE Inventory SET stock_qty=stock_qty+? WHERE store_id=? AND variant_id=?", (item["quantity"], po["store_id"], item["variant_id"]))
+            current = c.execute("SELECT stock_qty FROM Inventory WHERE store_id=? AND variant_id=?", (po["store_id"], item["variant_id"])).fetchone()
+            if current is None:
+                raise HTTPException(409, "Inventory record is missing; cannot receive this purchase order")
+            before = current["stock_qty"]
+            after = before + item["quantity"]
+            c.execute("UPDATE Inventory SET stock_qty=? WHERE store_id=? AND variant_id=?", (after, po["store_id"], item["variant_id"]))
+            record_stock_movement(c, store_id=po["store_id"], variant_id=item["variant_id"],
+                movement_type="purchase_receipt", quantity_delta=item["quantity"], stock_before=before,
+                stock_after=after, reference_type="purchase_order", reference_id=poid, user=u["username"])
         c.execute("UPDATE PurchaseOrders SET status='received',received_at=? WHERE purchase_order_id=?", (now(), poid))
         audit(c, u["username"], "purchase_order_received", f"PO {poid}; stock replenished")
         c.commit()

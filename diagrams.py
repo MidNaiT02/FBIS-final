@@ -216,7 +216,8 @@ def erd():
          "PurchaseOrders": ["purchase_order_id (PK)", "supplier_id (FK)", "store_id (FK)", "status", "expected_at"],
          "PurchaseOrderItems": ["purchase_item_id (PK)", "purchase_order_id (FK)", "variant_id (FK)", "quantity", "unit_cost"],
          "Promotions": ["promo_id (PK)", "code (UNIQUE)", "segment", "discount_pct", "active"],
-         "AuditLog": ["log_id (PK)", "at", "user", "action", "detail"]
+         "AuditLog": ["log_id (PK)", "at", "user", "action", "detail"],
+         "InventoryMovements": ["movement_id (PK)", "store_id (FK)", "variant_id (FK)", "movement_type", "quantity_delta", "stock_before", "stock_after", "reference_type", "reference_id", "created_at", "created_by"]
     }
     dot = 'digraph G { rankdir=LR; nodesep=0.30; ranksep=0.55; graph [splines=polyline, overlap=false]; node [fontname="DejaVu Sans"]; edge [fontname="DejaVu Sans", fontsize=7, color="#555555", dir=both, arrowtail=none, arrowhead=none];\n'
     for n, f in T.items():
@@ -238,6 +239,8 @@ def erd():
         ("Stores", "PurchaseOrders", "1", "0..*"),
         ("PurchaseOrders", "PurchaseOrderItems", "1", "1..*"),
         ("ProductVariants", "PurchaseOrderItems", "1", "0..*"),
+        ("Stores", "InventoryMovements", "1", "0..*"),
+        ("ProductVariants", "InventoryMovements", "1", "0..*"),
     ]
     for a,b,ca,cb in rels:
         dot += f'{a} -> {b} [taillabel="{ca}", headlabel="{cb}", labeldistance=1.3, labelangle=25];\n'
@@ -246,7 +249,7 @@ def erd():
     subprocess.run(["dot", "-Tpng", "-Gdpi=180", f"{FIG}/erd.dot", "-o", f"{FIG}/fig_erd.png"], check=True)
 
 def arch():
-    dot = 'digraph A { rankdir=LR; nodesep=0.28; ranksep=0.5; compound=true; fontname="DejaVu Sans";\nnode [shape=box, style="rounded,filled", fontname="DejaVu Sans", fontsize=9, fillcolor="#FFFFFF", color="#1F3864", penwidth=1.3];\nedge [fontname="DejaVu Sans", fontsize=8, color="#555555"];\nsubgraph cluster_users { label="Users / roles"; style="rounded"; color="#7F7F7F"; fontsize=10;\n  cu [label="Customer\\nshop / payment / tracking"];\n  op [label="Online operator"];\n  st [label="Store staff\\norders / stock / receipt"];\n  mg [label="Manager\\nCRM / BI / audit"]; }\nsubgraph cluster_app { label="Implemented prototype"; style="rounded,filled"; fillcolor="#F1F4F9"; color="#2F5496"; fontsize=10;\n  app [label="FastAPI web application\\ncustomer catalogue + cart, order lifecycle, test payment, stock, CRM, procurement", fillcolor="#FFF4D6"];\n  db [label="SQLite database\\n15 business tables + audit log", shape=cylinder, fillcolor="#FFF4D6"];\n  bi [label="BI + AI\\nKPI dashboard + four-week Ridge forecast", fillcolor="#FFF4D6"]; }\nsubgraph cluster_future { label="Future integrations — not implemented"; style="rounded,dashed"; color="#B7791F"; fontsize=10;\n  msg [label="Email / SMS notifications", style="rounded,dashed,filled", fillcolor="#FFF9EB"];\n  pay [label="Live payment provider API", style="rounded,dashed,filled", fillcolor="#FFF9EB"];\n  cour [label="Courier / marketplace APIs", style="rounded,dashed,filled", fillcolor="#FFF9EB"]; }\ncu -> app; op -> app; st -> app [label="fulfilment / stock updates"]; mg -> app [label="manager controls"];\napp -> db [dir=both]; db -> bi [label="shared operational data"];\napp -> msg [style=dashed, label="planned"]; app -> pay [style=dashed, label="planned"]; app -> cour [style=dashed, label="planned"];\n}'
+    dot = 'digraph A { rankdir=LR; nodesep=0.28; ranksep=0.5; compound=true; fontname="DejaVu Sans";\nnode [shape=box, style="rounded,filled", fontname="DejaVu Sans", fontsize=9, fillcolor="#FFFFFF", color="#1F3864", penwidth=1.3];\nedge [fontname="DejaVu Sans", fontsize=8, color="#555555"];\nsubgraph cluster_users { label="Users / roles"; style="rounded"; color="#7F7F7F"; fontsize=10;\n  cu [label="Customer\\nshop / payment / tracking"];\n  op [label="Online operator"];\n  st [label="Store staff\\norders / stock / receipt"];\n  mg [label="Manager\\nCRM / BI / audit"]; }\nsubgraph cluster_app { label="Implemented prototype"; style="rounded,filled"; fillcolor="#F1F4F9"; color="#2F5496"; fontsize=10;\n  app [label="FastAPI web application\\ncustomer catalogue + cart, order lifecycle, test payment, stock, CRM, procurement", fillcolor="#FFF4D6"];\n  db [label="SQLite database\\n16 operational tables + audit log", shape=cylinder, fillcolor="#FFF4D6"];\n  bi [label="BI + AI\\nKPI dashboard + four-week Ridge forecast", fillcolor="#FFF4D6"]; }\nsubgraph cluster_future { label="Future integrations — not implemented"; style="rounded,dashed"; color="#B7791F"; fontsize=10;\n  msg [label="Email / SMS notifications", style="rounded,dashed,filled", fillcolor="#FFF9EB"];\n  pay [label="Live payment provider API", style="rounded,dashed,filled", fillcolor="#FFF9EB"];\n  cour [label="Courier / marketplace APIs", style="rounded,dashed,filled", fillcolor="#FFF9EB"]; }\ncu -> app; op -> app; st -> app [label="fulfilment / stock updates"]; mg -> app [label="manager controls"];\napp -> db [dir=both]; db -> bi [label="shared operational data"];\napp -> msg [style=dashed, label="planned"]; app -> pay [style=dashed, label="planned"]; app -> cour [style=dashed, label="planned"];\n}'
     open(f"{FIG}/arch.dot", "w").write(dot)
     subprocess.run(["dot", "-Tpng", "-Gdpi=200", f"{FIG}/arch.dot", "-o", f"{FIG}/fig_arch.png"], check=True)
 

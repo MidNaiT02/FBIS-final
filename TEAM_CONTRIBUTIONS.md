@@ -2,7 +2,7 @@
 
 | Student | Role | Main responsibility and evidence in the system |
 |---|---|---|
-| **Akzhigitov Abilkaiyr** | Data & ERP lead | Shared SQLite database, data integrity, product/customer/order/stock records, order-to-stock transaction, schema migrations and README. |
+| **Akzhigitov Abilkaiyr** | Data & ERP lead | Shared SQLite database, ERD and data dictionary, synthetic sample-data generation, FK/unique/check integrity, indexes and migrations, atomic order-to-stock transactions, live ERP sales/stock summaries, stock movement ledger, database validator and database README documentation. |
 | **Kurbanaliyev Alibek** | Process & supply chain | Order-status workflow, stock alerts, reorder suggestions, supplier directory, purchase orders and goods receipt. |
 | **Baigaliyev Dastan** | Customer side & roles | Responsive customer catalogue and cart, registration, test-mode checkout, order tracking, and role-based access/screens. |
 | **Bakhramov Abdulaziz** | BI & AI | Management KPIs and decision notes, model-backed four-week demand forecast, forecast validation and dashboard demonstration. |

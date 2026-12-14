@@ -1,6 +1,10 @@
-import numpy as np, pandas as pd, sqlite3, json, os
+import numpy as np, pandas as pd, sqlite3, json
+from pathlib import Path
+
+BASE = Path(__file__).resolve().parent
+OUT = BASE / "data"
+OUT.mkdir(parents=True, exist_ok=True)
 rng = np.random.default_rng(2026)
-OUT = "data"
 
 # ---------- Stores (simulated placement of 12 stores in 8 cities) ----------
 cities = ["Almaty"]*4 + ["Astana"]*2 + ["Shymkent", "Karaganda", "Aktobe", "Atyrau", "Pavlodar", "Oskemen"]
@@ -131,18 +135,20 @@ inventory = pd.DataFrame(inv, columns=["store_id","variant_id","stock_qty","reor
 # ---------- Save ----------
 for name, df in [("customers",customers),("products",products),("product_variants",variants),("stores",stores),
                  ("inventory",inventory),("orders",orders),("order_items",items),("returns",returns)]:
-    df.to_csv(f"{OUT}/{name}.csv", index=False)
-if os.path.exists("data/qazaq_republic.db"): os.remove("data/qazaq_republic.db")
-con = sqlite3.connect("data/qazaq_republic.db")
+    df.to_csv(OUT / f"{name}.csv", index=False)
+db_path = OUT / "qazaq_republic.db"
+if db_path.exists(): db_path.unlink()
+con = sqlite3.connect(db_path)
+con.execute("PRAGMA foreign_keys=ON")
 schema = """
-CREATE TABLE Customers(customer_id INTEGER PRIMARY KEY, name TEXT, phone TEXT, city TEXT, created_at TEXT);
-CREATE TABLE Products(product_id INTEGER PRIMARY KEY, name TEXT, category TEXT, price INTEGER);
-CREATE TABLE ProductVariants(variant_id INTEGER PRIMARY KEY, product_id INTEGER REFERENCES Products, size TEXT, colour TEXT);
-CREATE TABLE Stores(store_id INTEGER PRIMARY KEY, name TEXT, city TEXT);
-CREATE TABLE Inventory(store_id INTEGER REFERENCES Stores, variant_id INTEGER REFERENCES ProductVariants, stock_qty INTEGER, reorder_level INTEGER, PRIMARY KEY(store_id,variant_id));
-CREATE TABLE Orders(order_id INTEGER PRIMARY KEY, customer_id INTEGER REFERENCES Customers, channel TEXT, store_id INTEGER REFERENCES Stores, status TEXT, created_at TEXT, packed_at TEXT, shipped_at TEXT, delivered_at TEXT, total INTEGER);
-CREATE TABLE OrderItems(order_item_id INTEGER PRIMARY KEY, order_id INTEGER REFERENCES Orders, variant_id INTEGER REFERENCES ProductVariants, quantity INTEGER, unit_price INTEGER);
-CREATE TABLE Returns(return_id INTEGER PRIMARY KEY, order_item_id INTEGER NOT NULL UNIQUE REFERENCES OrderItems, reason TEXT, returned_at TEXT);
+CREATE TABLE Customers(customer_id INTEGER PRIMARY KEY, name TEXT NOT NULL, phone TEXT NOT NULL UNIQUE, city TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE Products(product_id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, category TEXT NOT NULL, price INTEGER NOT NULL CHECK(price>=0));
+CREATE TABLE ProductVariants(variant_id INTEGER PRIMARY KEY, product_id INTEGER NOT NULL REFERENCES Products(product_id), size TEXT NOT NULL, colour TEXT NOT NULL, UNIQUE(product_id,size,colour));
+CREATE TABLE Stores(store_id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, city TEXT NOT NULL);
+CREATE TABLE Inventory(store_id INTEGER NOT NULL REFERENCES Stores(store_id), variant_id INTEGER NOT NULL REFERENCES ProductVariants(variant_id), stock_qty INTEGER NOT NULL CHECK(stock_qty>=0), reorder_level INTEGER NOT NULL CHECK(reorder_level>=0), PRIMARY KEY(store_id,variant_id));
+CREATE TABLE Orders(order_id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES Customers(customer_id), channel TEXT NOT NULL CHECK(channel IN ('online','store')), store_id INTEGER NOT NULL REFERENCES Stores(store_id), status TEXT NOT NULL CHECK(status IN ('new','packed','shipped','delivered','cancelled')), created_at TEXT NOT NULL, packed_at TEXT, shipped_at TEXT, delivered_at TEXT, total INTEGER NOT NULL CHECK(total>=0));
+CREATE TABLE OrderItems(order_item_id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL REFERENCES Orders(order_id), variant_id INTEGER NOT NULL REFERENCES ProductVariants(variant_id), quantity INTEGER NOT NULL CHECK(quantity>0), unit_price INTEGER NOT NULL CHECK(unit_price>=0));
+CREATE TABLE Returns(return_id INTEGER PRIMARY KEY, order_item_id INTEGER NOT NULL UNIQUE REFERENCES OrderItems(order_item_id), reason TEXT NOT NULL, returned_at TEXT NOT NULL);
 CREATE TABLE AuditLog(log_id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT, user TEXT, action TEXT, detail TEXT);
 CREATE TABLE Suppliers(supplier_id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, city TEXT NOT NULL, delivery_days INTEGER NOT NULL, contact TEXT, active INTEGER NOT NULL DEFAULT 1);
 CREATE TABLE SupplierProducts(supplier_id INTEGER REFERENCES Suppliers, product_id INTEGER REFERENCES Products, unit_cost INTEGER NOT NULL, PRIMARY KEY(supplier_id,product_id));
@@ -175,9 +181,16 @@ for pid, price in con.execute("SELECT product_id,price FROM Products ORDER BY pr
     con.execute("INSERT INTO SupplierProducts(supplier_id,product_id,unit_cost) VALUES(?,?,?)", (s1,pid,base_cost))
     con.execute("INSERT INTO SupplierProducts(supplier_id,product_id,unit_cost) VALUES(?,?,?)", (s2,pid,int(base_cost*1.06)))
 con.commit()
+foreign_key_errors = con.execute("PRAGMA foreign_key_check").fetchall()
+integrity = con.execute("PRAGMA integrity_check").fetchone()[0]
+if foreign_key_errors or integrity != "ok":
+    con.close()
+    raise RuntimeError(f"Generated database failed validation: foreign_keys={foreign_key_errors[:5]}, integrity={integrity}")
 
 counts = {t: int(con.execute(f"select count(*) from {t}").fetchone()[0]) for t in ["Customers","Products","ProductVariants","Stores","Inventory","Orders","OrderItems","Returns","Suppliers","SupplierProducts"]}
 counts["total_records"] = sum(counts.values())
 counts["online_orders"] = int((orders.channel=="online").sum())
-json.dump(counts, open("data/counts.json","w"), indent=1)
+with (OUT / "counts.json").open("w", encoding="utf-8") as f:
+    json.dump(counts, f, indent=1)
+con.close()
 print(counts)

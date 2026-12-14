@@ -30,7 +30,7 @@ A customer can also create an account from the sign-in page. Do not reuse these 
 
 | Exam requirement | Working implementation |
 |---|---|
-| Shared ERP database | SQLite tables for customers, products, variants, stores, suppliers, inventory, orders, order items, payments, returns and purchase orders. Products and suppliers each have at least 20 records after startup migration. |
+| Shared ERP database | SQLite tables for customers, products, variants, stores, suppliers, inventory, orders, order items, payments, returns, purchase orders, promotions, customer accounts, audit log and inventory movements. Products and suppliers each have at least 20 records after startup migration. |
 | Order process | Online order creation, payment state, store assignment, stock reservation, and `new → packed → shipped → delivered` status flow. Cancellation of eligible orders restores reserved stock. |
 | Supply chain | Low-stock alerts, suggested reorder quantity, supplier delivery lead times, purchase orders and goods receipt that increases store inventory. |
 | CRM | Customer purchase history, New/Regular/VIP segments and automatic `LOYAL10` promotion for the VIP segment (3+ delivered orders). |
@@ -39,6 +39,7 @@ A customer can also create an account from the sign-in page. Do not reuse these 
 | BI | Manager KPIs, monthly online revenue-share view, top products and store inventory-pressure table. KPI cards include the decision they support. |
 | AI | Four-week, category-level demand forecast using Ridge regression with lag, moving-average and seasonal features. The dashboard shows model validation metrics. |
 | Audit and backup | Recent business-action audit log and manager-triggered SQLite backup. |
+| ERP sales and stock ledger | Live paid-sales/pending-checkout totals plus a stock movement ledger that records before/after quantities for every app-managed stock change. |
 
 ## 3. Main user journey for the defence
 
@@ -59,12 +60,15 @@ From the project root:
 ```bash
 python -m py_compile app.py data.py analysis.py business_case.py forecast.py diagrams.py
 python test_app.py
+python validate_database.py
 python analysis.py
 python business_case.py
 python forecast.py
 ```
 
-`test_app.py` runs integration checks against a temporary database copy. It covers role permissions, order and payment flow, CRM promotion, suppliers, purchase-order receipt, AI output, KPIs, audit and backup.
+`test_app.py` runs integration checks against a temporary database copy. It covers role permissions, order and payment flow, CRM promotion, suppliers, purchase-order receipt, inventory movement ledger, live ERP sales totals, AI output, KPIs, audit and backup. `validate_database.py` checks table row minimums, SQLite integrity, foreign keys, order totals and stock-ledger reconciliation.
+
+For the database model, entity definitions, keys, relationships, indexes and ERP integrity rules, see [DATABASE_DESIGN.md](DATABASE_DESIGN.md). The live endpoints are `GET /api/erp/summary` and `GET /api/inventory/movements`. `data/erp_queries.sql` contains reusable SQL for row counts, stock totals, sales totals and ledger checks. Abilkaiyr's presentation notes are in `ABILKAIYR_DEFENSE_NOTES.md`.
 
 `diagrams.py` requires the Graphviz system executable (`dot`) as well as the packages in `requirements.txt`.
 
@@ -87,6 +91,9 @@ To rebuild the generated historical data from scratch, run `python data.py` from
 - `TEAM_CONTRIBUTIONS.md` — one-page contribution allocation for five members.
 - `DEMO_RUNBOOK.md` — 10-minute demo route.
 - `BUSINESS_CASE_SUMMARY.md` — illustrative financial case and assumptions.
-- `figures/` — existing architecture, ERD, BPMN, dashboard, SQL and forecast figures.
+- `DATABASE_DESIGN.md` — database data dictionary, ERD relationships, constraints, transactions and SQL examples.
+- `ABILKAIYR_DEFENSE_NOTES.md` — Data & ERP ownership, demonstration steps, defence speech and likely questions.
+- `validate_database.py` — command-line data and integrity validator.
+- `figures/` — architecture, updated ERD, BPMN, dashboard, SQL and forecast figures.
 
 The exam brief says teams of 3–4. The five-person split should be submitted only with explicit instructor approval.

@@ -6,6 +6,7 @@
 - Required areas are represented in the prototype: ERP/core data, order process, supply chain, CRM, customer e-commerce, three core user roles, BI dashboard and one AI feature.
 - Customer, operator, store staff and manager views are separate. Customer orders require simulated payment before fulfilment.
 - The three-slide presentation, README and one-page team contribution list are included in this package.
+- Abilkaiyr's database/ERP deliverables include a documented ERD, transactional stock updates, live ERP sales totals, an append-only stock movement ledger and an executable database validator.
 
 ## Items requiring instructor/company confirmation
 
@@ -17,4 +18,4 @@
 
 ## Test status
 
-Run `python test_app.py` from the project root. The test creates a temporary database copy and checks the integrated customer-to-store-to-manager flow, CRM, replenishment, AI forecast, KPI permissions, audit log and backup.
+Run `python test_app.py` from the project root. The test creates a temporary database copy and checks the integrated customer-to-store-to-manager flow, CRM, replenishment, live ERP sales totals, inventory movements, data-integrity triggers, AI forecast, KPI permissions, audit log and backup. Run `python validate_database.py` to confirm the seeded row minimums, SQLite integrity, foreign keys, order totals and inventory-ledger reconciliation. Last verified in this working copy: all integration tests passed and all database checks returned zero violations.

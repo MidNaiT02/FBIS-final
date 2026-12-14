@@ -21,3 +21,8 @@ Submission files:
 All operational data are synthetic. Payments are test-mode only. This is an
 academic prototype, not a production-ready commerce platform. See README.md
 for security, integrations and other scope limitations.
+
+Database owner documentation: DATABASE_DESIGN.md
+Run python validate_database.py to check row counts, foreign keys, order totals, SQLite integrity and inventory ledger reconciliation.
+Abilkaiyr Data & ERP defence notes: ABILKAIYR_DEFENSE_NOTES.md
+ERP-specific SQL examples: data/erp_queries.sql

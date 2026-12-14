@@ -33,6 +33,24 @@ with TestClient(A.app) as c:
     assert counts["Products"] >= 20 and counts["Suppliers"] >= 20, counts
     assert counts["Customers"] >= 20 and counts["Orders"] >= 20 and counts["Inventory"] >= 20
     print("main-table record counts:", counts)
+    # Database-level guards reject invalid values even if an API validation is bypassed.
+    bad = sqlite3.connect(tmp)
+    try:
+        bad.execute("UPDATE Inventory SET stock_qty=-1 WHERE rowid=(SELECT rowid FROM Inventory LIMIT 1)")
+        raise AssertionError("negative inventory was accepted")
+    except sqlite3.IntegrityError:
+        bad.rollback()
+    try:
+        bad.execute("UPDATE Products SET price=-1 WHERE product_id=1")
+        raise AssertionError("negative product price was accepted")
+    except sqlite3.IntegrityError:
+        bad.rollback()
+    try:
+        bad.execute("UPDATE OrderItems SET quantity=0 WHERE order_item_id=1")
+        raise AssertionError("zero order-item quantity was accepted")
+    except sqlite3.IntegrityError:
+        bad.rollback()
+    bad.close()
 
     # Existing staff order flow and store-level access control.
     catalog = c.get("/api/catalog", headers=operator).json()
@@ -46,6 +64,10 @@ with TestClient(A.app) as c:
     assert staff_order["store_id"] == best["store_id"]
     assert staff_order["stock_left"] == best["stock_qty"] - 1
     assert staff_order["payment_status"] == "paid"
+    erp_after_staff_order = c.get("/api/erp/summary", headers=manager).json()
+    assert erp_after_staff_order["paid_sales_total"] >= staff_order["total"]
+    stock_ledger = c.get(f"/api/inventory/movements?variant_id={variant_id}&limit=20", headers=operator).json()
+    assert any(m["movement_type"] == "sale_reservation" and m["reference_id"] == staff_order["order_id"] for m in stock_ledger)
     wrong_store_id = (staff_order["store_id"] % 12) + 1
     wrong_store = token(f"store{wrong_store_id:02d}", f"store{wrong_store_id:02d}")
     assert c.patch(f"/api/orders/{staff_order['order_id']}/status", headers=wrong_store,
@@ -67,12 +89,17 @@ with TestClient(A.app) as c:
     bo = buyer_order.json()
     buyer_store = token(f"store{bo['store_id']:02d}", f"store{bo['store_id']:02d}")
     assert bo["payment_status"] == "pending"
+    pending_erp = c.get("/api/erp/summary", headers=manager).json()
+    assert pending_erp["pending_checkout_value"] >= bo["total"]
     assert c.get("/api/orders", headers=buyer).status_code == 403
     assert c.get("/api/my/orders", headers=buyer).json()[0]["order_id"] == bo["order_id"]
     assert c.patch(f"/api/orders/{bo['order_id']}/status", headers=buyer_store, json={"status": "packed"}).status_code == 409
     paid = c.post(f"/api/orders/{bo['order_id']}/pay", headers=buyer, json={"method": "card"})
     assert paid.status_code == 200 and paid.json()["payment_status"] == "paid"
     assert "no real money" in paid.json()["mode"]
+    paid_erp = c.get("/api/erp/summary", headers=manager).json()
+    assert paid_erp["pending_checkout_value"] < pending_erp["pending_checkout_value"]
+    assert paid_erp["paid_sales_total"] >= pending_erp["paid_sales_total"] + bo["total"]
     assert c.patch(f"/api/orders/{bo['order_id']}/status", headers=buyer_store, json={"status": "packed"}).status_code == 200
 
     # CRM auto-promotion after the third delivered order.
@@ -112,6 +139,14 @@ with TestClient(A.app) as c:
     after_qty = next(x["stock_qty"] for x in after if x["store_id"] == 1)
     assert after_qty == before_qty + 7
     assert c.patch(f"/api/purchase-orders/{poid}/receive", headers=manager, json={}).status_code == 409
+    po_movements = c.get(f"/api/inventory/movements?variant_id={po_variant}&limit=50", headers=manager).json()
+    assert any(m["movement_type"] == "purchase_receipt" and m["reference_id"] == poid for m in po_movements)
+    # Store staff stock corrections are transactional and recorded as signed movements.
+    store_one = token("store01", "store01")
+    adjusted = c.put("/api/stock", headers=store_one, json={"variant_id": po_variant, "stock_qty": after_qty + 2})
+    assert adjusted.status_code == 200 and adjusted.json()["quantity_delta"] == 2
+    po_movements = c.get(f"/api/inventory/movements?variant_id={po_variant}&limit=50", headers=manager).json()
+    assert any(m["movement_type"] == "manual_adjustment" and m["created_by"] == "store01" for m in po_movements)
     assert c.get("/api/suppliers", headers=manager).json()
     assert c.get("/api/purchase-orders", headers=manager).json()
 
@@ -135,7 +170,26 @@ with TestClient(A.app) as c:
     after_cancel = c.get(f"/api/stock?variant_id={variant_id}", headers=operator).json()
     store_qty = next(x["stock_qty"] for x in after_cancel if x["store_id"] == order_to_cancel["store_id"])
     assert store_qty == pre_cancel + 2
+    cancel_movements = c.get(f"/api/inventory/movements?variant_id={variant_id}&limit=50", headers=manager).json()
+    assert any(m["movement_type"] == "order_cancellation" and m["reference_id"] == order_to_cancel["order_id"] for m in cancel_movements)
     assert c.get("/api/audit", headers=manager).json()
+    # Ledger rows cannot be edited or deleted after being written.
+    con = sqlite3.connect(tmp)
+    try:
+        con.execute("UPDATE InventoryMovements SET created_by='tampered' WHERE movement_id=1")
+        raise AssertionError("inventory movement ledger allowed an update")
+    except sqlite3.IntegrityError:
+        con.rollback()
+    try:
+        con.execute("DELETE FROM InventoryMovements WHERE movement_id=1")
+        raise AssertionError("inventory movement ledger allowed a delete")
+    except sqlite3.IntegrityError:
+        con.rollback()
+    ledger_mismatches = con.execute("""SELECT COUNT(*) FROM Inventory i
+        LEFT JOIN (SELECT store_id,variant_id,SUM(quantity_delta) q FROM InventoryMovements GROUP BY store_id,variant_id) m
+        ON m.store_id=i.store_id AND m.variant_id=i.variant_id WHERE COALESCE(m.q,0)!=i.stock_qty""").fetchone()[0]
+    assert ledger_mismatches == 0, ledger_mismatches
+    con.close()
     assert c.post("/api/backup", headers=manager).status_code == 200
     assert c.get("/", headers=manager).status_code == 200
 
