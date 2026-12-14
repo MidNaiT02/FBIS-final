@@ -1,0 +1,142 @@
+"""Integration checks for the exam prototype. Run: python test_app.py"""
+import os
+import shutil
+import sqlite3
+import tempfile
+
+ROOT = os.path.dirname(__file__)
+tmpdir = tempfile.mkdtemp(prefix="fbis-test-")
+tmp = os.path.join(tmpdir, "qazaq_republic_test.db")
+shutil.copy(os.path.join(ROOT, "data", "qazaq_republic.db"), tmp)
+os.environ["QR_DB"] = tmp
+
+from fastapi.testclient import TestClient
+import app as A
+
+with TestClient(A.app) as c:
+    def token(username, password):
+        response = c.post("/api/login", json={"username": username, "password": password})
+        assert response.status_code == 200, response.text
+        return {"Authorization": "Bearer " + response.json()["token"]}
+
+    manager = token("manager", "manager123")
+    operator = token("operator", "operator123")
+    customer_demo = token("customer", "customer123")
+    assert c.post("/api/login", json={"username": "operator", "password": "wrong"}).status_code == 401
+    assert c.get("/api/orders").status_code == 401
+
+    # Exam data-volume and supplier requirements.
+    con = sqlite3.connect(tmp)
+    counts = {table: con.execute(f'SELECT COUNT(*) FROM "{table}"').fetchone()[0]
+              for table in ("Customers", "Products", "Suppliers", "Orders", "Inventory")}
+    con.close()
+    assert counts["Products"] >= 20 and counts["Suppliers"] >= 20, counts
+    assert counts["Customers"] >= 20 and counts["Orders"] >= 20 and counts["Inventory"] >= 20
+    print("main-table record counts:", counts)
+
+    # Existing staff order flow and store-level access control.
+    catalog = c.get("/api/catalog", headers=operator).json()
+    variant_id = catalog["variants"][0]["variant_id"]
+    stock_rows = c.get(f"/api/stock?variant_id={variant_id}", headers=operator).json()
+    best = stock_rows[0]
+    r = c.post("/api/orders", headers=operator, json={"customer_name": "Test User", "phone": "+77001112233",
+                                                       "city": "Almaty", "variant_id": variant_id, "quantity": 1})
+    assert r.status_code == 200, r.text
+    staff_order = r.json()
+    assert staff_order["store_id"] == best["store_id"]
+    assert staff_order["stock_left"] == best["stock_qty"] - 1
+    assert staff_order["payment_status"] == "paid"
+    wrong_store_id = (staff_order["store_id"] % 12) + 1
+    wrong_store = token(f"store{wrong_store_id:02d}", f"store{wrong_store_id:02d}")
+    assert c.patch(f"/api/orders/{staff_order['order_id']}/status", headers=wrong_store,
+                   json={"status": "packed"}).status_code == 403
+    right_store = token(f"store{staff_order['store_id']:02d}", f"store{staff_order['store_id']:02d}")
+    assert c.patch(f"/api/orders/{staff_order['order_id']}/status", headers=right_store,
+                   json={"status": "shipped"}).status_code == 409
+    for status in ("packed", "shipped", "delivered"):
+        response = c.patch(f"/api/orders/{staff_order['order_id']}/status", headers=right_store, json={"status": status})
+        assert response.status_code == 200, response.text
+
+    # Customer registration, cart, test payment and customer-only order tracking.
+    reg = c.post("/api/register", json={"name": "Demo Buyer", "phone": "+77009990001", "city": "Almaty",
+                                         "username": "demobuyer", "password": "demopassword1"})
+    assert reg.status_code == 200, reg.text
+    buyer = token("demobuyer", "demopassword1")
+    buyer_order = c.post("/api/orders", headers=buyer, json={"items": [{"variant_id": variant_id, "quantity": 1}]})
+    assert buyer_order.status_code == 200, buyer_order.text
+    bo = buyer_order.json()
+    buyer_store = token(f"store{bo['store_id']:02d}", f"store{bo['store_id']:02d}")
+    assert bo["payment_status"] == "pending"
+    assert c.get("/api/orders", headers=buyer).status_code == 403
+    assert c.get("/api/my/orders", headers=buyer).json()[0]["order_id"] == bo["order_id"]
+    assert c.patch(f"/api/orders/{bo['order_id']}/status", headers=buyer_store, json={"status": "packed"}).status_code == 409
+    paid = c.post(f"/api/orders/{bo['order_id']}/pay", headers=buyer, json={"method": "card"})
+    assert paid.status_code == 200 and paid.json()["payment_status"] == "paid"
+    assert "no real money" in paid.json()["mode"]
+    assert c.patch(f"/api/orders/{bo['order_id']}/status", headers=buyer_store, json={"status": "packed"}).status_code == 200
+
+    # CRM auto-promotion after the third delivered order.
+    # Complete the customer's paid order, then create and complete two more purchases.
+    for status in ("shipped", "delivered"):
+        assert c.patch(f"/api/orders/{bo['order_id']}/status", headers=buyer_store, json={"status": status}).status_code == 200
+    for n in range(2):
+        new = c.post("/api/orders", headers=buyer, json={"variant_id": variant_id, "quantity": 1})
+        assert new.status_code == 200, new.text
+        no = new.json()
+        assert c.post(f"/api/orders/{no['order_id']}/pay", headers=buyer, json={"method": "wallet"}).status_code == 200
+        buyer_store_for_order = token(f"store{no['store_id']:02d}", f"store{no['store_id']:02d}")
+        for status in ("packed", "shipped", "delivered"):
+            assert c.patch(f"/api/orders/{no['order_id']}/status", headers=buyer_store_for_order, json={"status": status}).status_code == 200
+    promo_order = c.post("/api/orders", headers=buyer, json={"variant_id": variant_id, "quantity": 1})
+    assert promo_order.status_code == 200, promo_order.text
+    assert promo_order.json()["promo_code"] == "LOYAL10" and promo_order.json()["discount_amount"] > 0
+    crm = c.get("/api/crm/segments", headers=manager)
+    assert crm.status_code == 200 and crm.json()["promotion"]["code"] == "LOYAL10"
+
+    # Supply chain: suggestions, purchase order and goods receipt update stock.
+    suggestions = c.get("/api/reorder-suggestions", headers=manager)
+    assert suggestions.status_code == 200 and suggestions.json()
+    con = sqlite3.connect(tmp)
+    supplier_id, po_variant = con.execute("""SELECT sp.supplier_id,v.variant_id FROM SupplierProducts sp
+        JOIN ProductVariants v ON v.product_id=sp.product_id ORDER BY sp.supplier_id,v.variant_id LIMIT 1""").fetchone()
+    con.close()
+    purchase = c.post("/api/purchase-orders", headers=manager,
+                      json={"supplier_id": supplier_id, "variant_id": po_variant, "store_id": 1, "quantity": 7})
+    assert purchase.status_code == 200, purchase.text
+    poid = purchase.json()["purchase_order_id"]
+    before = c.get(f"/api/stock?variant_id={po_variant}", headers=operator).json()
+    before_qty = next(x["stock_qty"] for x in before if x["store_id"] == 1)
+    received = c.patch(f"/api/purchase-orders/{poid}/receive", headers=manager, json={})
+    assert received.status_code == 200, received.text
+    after = c.get(f"/api/stock?variant_id={po_variant}", headers=operator).json()
+    after_qty = next(x["stock_qty"] for x in after if x["store_id"] == 1)
+    assert after_qty == before_qty + 7
+    assert c.patch(f"/api/purchase-orders/{poid}/receive", headers=manager, json={}).status_code == 409
+    assert c.get("/api/suppliers", headers=manager).json()
+    assert c.get("/api/purchase-orders", headers=manager).json()
+
+    # AI endpoint: real four-week model output and model validation metadata.
+    forecast = c.get("/api/ai/forecast", headers=manager)
+    assert forecast.status_code == 200, forecast.text
+    assert forecast.json()["model"] == "Ridge regression"
+    assert len(forecast.json()["forecast"]) >= 4
+
+    # Dashboard KPI definitions, returns and cancellation stock restoration.
+    assert c.get("/api/kpis", headers=operator).status_code == 403
+    k = c.get("/api/kpis", headers=manager).json()
+    assert k["online_share"] == 17.0 and k["avg_hours"] == 8.61 and k["repeat_rate"] == 8.3
+    assert k["return_rate"] == 5.6 and "order-item lines" in k["return_rate_definition"]
+    assert isinstance(k["stockout_rate"], (int, float)) and 0 <= k["stockout_rate"] <= 100
+    order_to_cancel = c.post("/api/orders", headers=operator,
+        json={"customer_name": "Cancel Buyer", "phone": "+77001112235", "variant_id": variant_id, "quantity": 2}).json()
+    pre_cancel = order_to_cancel["stock_left"]
+    assert c.patch(f"/api/orders/{order_to_cancel['order_id']}/status", headers=manager,
+                   json={"status": "cancelled"}).status_code == 200
+    after_cancel = c.get(f"/api/stock?variant_id={variant_id}", headers=operator).json()
+    store_qty = next(x["stock_qty"] for x in after_cancel if x["store_id"] == order_to_cancel["store_id"])
+    assert store_qty == pre_cancel + 2
+    assert c.get("/api/audit", headers=manager).json()
+    assert c.post("/api/backup", headers=manager).status_code == 200
+    assert c.get("/", headers=manager).status_code == 200
+
+print("ALL INTEGRATION TESTS PASSED")

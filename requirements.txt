@@ -1,0 +1,9 @@
+fastapi>=0.110
+uvicorn[standard]>=0.27
+numpy>=1.26
+pandas>=2.1
+matplotlib>=3.8
+scikit-learn>=1.4
+httpx>=0.27  # required by FastAPI TestClient
+# diagrams.py also requires the Graphviz system executable (dot).
+python-pptx>=0.6.21  # rebuild the 3-slide exam deck

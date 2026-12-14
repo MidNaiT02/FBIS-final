@@ -1,0 +1,15 @@
+{
+ "Customers": 7500,
+ "Products": 20,
+ "ProductVariants": 140,
+ "Stores": 12,
+ "Inventory": 1680,
+ "Orders": 7806,
+ "OrderItems": 14250,
+ "Returns": 778,
+ "Suppliers": 20,
+ "SupplierProducts": 40,
+ "PurchaseOrders": 0,
+ "Payments": 0,
+ "total_records": 32246
+}

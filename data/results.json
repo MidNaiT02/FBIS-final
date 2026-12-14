@@ -1,0 +1,266 @@
+{
+ "kpi": {
+  "online_orders_12m": 594,
+  "online_orders_per_month": 49.5,
+  "avg_hours": 8.61,
+  "pct_over_24h": 11.2,
+  "pct_cancelled": 3.5,
+  "pct_delayed_or_cancelled": 14.3,
+  "online_share": 17.0,
+  "repeat": 8.3,
+  "stockout_rate": 4.5,
+  "below_reorder": 23.9,
+  "return_rate_order_item_lines": 5.6,
+  "return_rate_all": 5.6,
+  "return_rate_online": 13.4,
+  "return_rate_store": 4.0,
+  "revenue_12m": 139110000,
+  "orders_12m": 4069,
+  "aov": 34188,
+  "online_revenue_12m": 23690200,
+  "aov_online": 41344,
+  "stockout_by_size": {
+   "4-5Y": 6.9,
+   "6-7Y": 1.4,
+   "8-9Y": 4.2,
+   "L": 6.3,
+   "M": 2.4,
+   "One size": 3.3,
+   "S": 3.8,
+   "XL": 4.2,
+   "XS": 7.3
+  }
+ },
+ "res": {
+  "Q1": [
+   {
+    "product": "Hoodie Heavy",
+    "category": "Hoodie",
+    "revenue_kzt": 17736400
+   },
+   {
+    "product": "Hoodie Zip",
+    "category": "Hoodie",
+    "revenue_kzt": 17551300
+   },
+   {
+    "product": "Hoodie Basic",
+    "category": "Hoodie",
+    "revenue_kzt": 15763400
+   },
+   {
+    "product": "Sweatshirt Crew",
+    "category": "Hoodie",
+    "revenue_kzt": 13790300
+   },
+   {
+    "product": "Trousers Straight",
+    "category": "Bottoms",
+    "revenue_kzt": 9154200
+   }
+  ],
+  "Q2": [
+   {
+    "shipped_orders": 573,
+    "avg_hours": 8.61,
+    "pct_over_24h": 11.2
+   }
+  ],
+  "Q3": [
+   {
+    "online_share_pct": 17.0
+   }
+  ],
+  "Q4": [
+   {
+    "store": "QR Store 03",
+    "city": "Almaty",
+    "variants_at_or_below_reorder": 41,
+    "zero_stock": 6
+   },
+   {
+    "store": "QR Store 01",
+    "city": "Almaty",
+    "variants_at_or_below_reorder": 40,
+    "zero_stock": 8
+   },
+   {
+    "store": "QR Store 12",
+    "city": "Oskemen",
+    "variants_at_or_below_reorder": 39,
+    "zero_stock": 7
+   },
+   {
+    "store": "QR Store 09",
+    "city": "Aktobe",
+    "variants_at_or_below_reorder": 39,
+    "zero_stock": 5
+   },
+   {
+    "store": "QR Store 08",
+    "city": "Karaganda",
+    "variants_at_or_below_reorder": 36,
+    "zero_stock": 9
+   }
+  ],
+  "Q5": [
+   {
+    "category": "Bottoms",
+    "order_item_lines_delivered": 1199,
+    "returned_order_item_lines": 73,
+    "return_rate_pct": 6.1
+   },
+   {
+    "category": "Kids",
+    "order_item_lines_delivered": 1013,
+    "returned_order_item_lines": 60,
+    "return_rate_pct": 5.9
+   },
+   {
+    "category": "T-shirt",
+    "order_item_lines_delivered": 2429,
+    "returned_order_item_lines": 136,
+    "return_rate_pct": 5.6
+   },
+   {
+    "category": "Hoodie",
+    "order_item_lines_delivered": 2125,
+    "returned_order_item_lines": 120,
+    "return_rate_pct": 5.6
+   },
+   {
+    "category": "Accessories",
+    "order_item_lines_delivered": 686,
+    "returned_order_item_lines": 26,
+    "return_rate_pct": 3.8
+   }
+  ],
+  "Q6": [
+   {
+    "repeat_customer_pct": 8.3
+   }
+  ],
+  "Q7": [
+   {
+    "category": "Accessories",
+    "channel": "online",
+    "order_item_lines_delivered": 113,
+    "returned_order_item_lines": 8,
+    "return_rate_pct": 7.1
+   },
+   {
+    "category": "Accessories",
+    "channel": "store",
+    "order_item_lines_delivered": 573,
+    "returned_order_item_lines": 18,
+    "return_rate_pct": 3.1
+   },
+   {
+    "category": "Bottoms",
+    "channel": "online",
+    "order_item_lines_delivered": 200,
+    "returned_order_item_lines": 31,
+    "return_rate_pct": 15.5
+   },
+   {
+    "category": "Bottoms",
+    "channel": "store",
+    "order_item_lines_delivered": 999,
+    "returned_order_item_lines": 42,
+    "return_rate_pct": 4.2
+   },
+   {
+    "category": "Hoodie",
+    "channel": "online",
+    "order_item_lines_delivered": 347,
+    "returned_order_item_lines": 43,
+    "return_rate_pct": 12.4
+   },
+   {
+    "category": "Hoodie",
+    "channel": "store",
+    "order_item_lines_delivered": 1778,
+    "returned_order_item_lines": 77,
+    "return_rate_pct": 4.3
+   },
+   {
+    "category": "Kids",
+    "channel": "online",
+    "order_item_lines_delivered": 182,
+    "returned_order_item_lines": 24,
+    "return_rate_pct": 13.2
+   },
+   {
+    "category": "Kids",
+    "channel": "store",
+    "order_item_lines_delivered": 831,
+    "returned_order_item_lines": 36,
+    "return_rate_pct": 4.3
+   },
+   {
+    "category": "T-shirt",
+    "channel": "online",
+    "order_item_lines_delivered": 418,
+    "returned_order_item_lines": 63,
+    "return_rate_pct": 15.1
+   },
+   {
+    "category": "T-shirt",
+    "channel": "store",
+    "order_item_lines_delivered": 2011,
+    "returned_order_item_lines": 73,
+    "return_rate_pct": 3.6
+   }
+  ],
+  "Q8": [
+   {
+    "month": "2025-12",
+    "online_share_pct": 14.1
+   },
+   {
+    "month": "2026-01",
+    "online_share_pct": 12.9
+   },
+   {
+    "month": "2026-02",
+    "online_share_pct": 14.5
+   },
+   {
+    "month": "2026-03",
+    "online_share_pct": 18.5
+   },
+   {
+    "month": "2026-04",
+    "online_share_pct": 13.4
+   },
+   {
+    "month": "2026-05",
+    "online_share_pct": 24.7
+   },
+   {
+    "month": "2026-06",
+    "online_share_pct": 18.4
+   },
+   {
+    "month": "2026-07",
+    "online_share_pct": 18.2
+   },
+   {
+    "month": "2026-08",
+    "online_share_pct": 15.3
+   },
+   {
+    "month": "2026-09",
+    "online_share_pct": 18.0
+   },
+   {
+    "month": "2026-10",
+    "online_share_pct": 17.3
+   },
+   {
+    "month": "2026-11",
+    "online_share_pct": 20.0
+   }
+  ]
+ }
+}

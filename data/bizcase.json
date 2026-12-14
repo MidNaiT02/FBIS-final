@@ -1,0 +1,46 @@
+{
+  "period": {
+    "from": "2025-12-01",
+    "to_exclusive": "2026-12-01"
+  },
+  "data_status": "SIMULATED PROJECT DATA \u2014 not actual Qazaq Republic financial records",
+  "base": {
+    "annual_labour_saving_kzt": 237600,
+    "gross_cancelled_order_line_value_kzt": 919600,
+    "cancelled_online_orders": 21,
+    "assumed_cancellation_recovery_rate": 0.5,
+    "recovered_cancelled_sales_revenue_kzt": 459800,
+    "assumed_contribution_margin": 0.3,
+    "contribution_profit_from_recovered_sales_kzt": 137940,
+    "unsupported_stockout_lost_sales_estimate_excluded_kzt": 245583,
+    "annual_benefit_kzt": 375540,
+    "online_orders_in_period": 594,
+    "benefit_per_online_order_kzt": 632.22,
+    "implementation_cost_kzt": 946000,
+    "annual_operating_cost_from_year_2_kzt": 180000,
+    "net_cash_flow_year_1_kzt": -570460,
+    "net_cash_flow_year_2_kzt": 195540,
+    "cumulative_net_cash_flow_end_year_2_kzt": -374920,
+    "payback_months_including_year_2_operating_cost": 47.0,
+    "break_even_equivalent_orders_excluding_recurring_cost": 1496,
+    "time": 237600,
+    "canc": 459800,
+    "lost": 0,
+    "benefit": 375540,
+    "per_order": 632,
+    "net_y1": -570460,
+    "net_y2": 195540,
+    "payback": 47.0,
+    "breakeven": 1496
+  },
+  "assumptions": {
+    "hours_saved_per_month": 12,
+    "hourly_staff_cost_kzt": 1650,
+    "cancellation_recovery_rate": 0.5,
+    "contribution_margin": 0.3,
+    "implementation_cost_kzt": 946000,
+    "annual_operating_cost_from_year_2_kzt": 180000,
+    "assumption_validation": "Confirm labour hours/rate, contribution margin, recovery rate, implementation cost and annual operating cost with Qazaq Republic. Project costs were inferred from the previous bizcase.json arithmetic, not independently evidenced.",
+    "excluded_items": "The previous stockout/lost-sales estimate is excluded because the dataset does not identify the monetary value of demand lost to stockouts. Do not add it until supported by evidence."
+  }
+}

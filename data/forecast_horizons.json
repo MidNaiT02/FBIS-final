@@ -1,0 +1,32 @@
+[
+ {
+  "horizon_weeks": 1,
+  "n_test_points": 40,
+  "train_rows": 215,
+  "mae_model": 6.16,
+  "mae_naive": 7.12,
+  "mae_seasonal_naive": 7.38,
+  "improvement_vs_naive": 13.6,
+  "model_better_share": 52.5
+ },
+ {
+  "horizon_weeks": 4,
+  "n_test_points": 40,
+  "train_rows": 200,
+  "mae_model": 8.0,
+  "mae_naive": 8.88,
+  "mae_seasonal_naive": 7.38,
+  "improvement_vs_naive": 9.8,
+  "model_better_share": 55.0
+ },
+ {
+  "horizon_weeks": 8,
+  "n_test_points": 40,
+  "train_rows": 180,
+  "mae_model": 9.52,
+  "mae_naive": 14.47,
+  "mae_seasonal_naive": 7.38,
+  "improvement_vs_naive": 34.2,
+  "model_better_share": 65.0
+ }
+]

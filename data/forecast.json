@@ -1,0 +1,13 @@
+{
+ "weeks": 104,
+ "train_weeks": 44,
+ "test_weeks": 8,
+ "mae_model": 6.07,
+ "mae_naive": 7.12,
+ "mae_ma4": 6.44,
+ "mape_model": 24.0,
+ "mape_naive": 28.6,
+ "improvement": 14.8,
+ "improvement_ma4": 5.7,
+ "period": "2024-12-02 to 2026-11-23"
+}

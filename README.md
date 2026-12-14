@@ -1,0 +1,92 @@
+# Qazaq Republic — Business Information System
+
+A FastAPI + SQLite information system prototype for a Kazakhstan-based clothing retailer. The application combines ERP, order fulfilment, supply chain, CRM, e-commerce, BI and an AI-assisted demand forecast in one shared database.
+
+> **Data and deployment notice:** operational history, customer records, suppliers, costs and demo accounts in this project are synthetic. They are not verified Qazaq Republic business records. Test payments do not charge real money. This is an academic prototype, not a production-ready commerce platform.
+
+## 1. Run the project
+
+Use Python 3.10 or newer.
+
+```bash
+python -m pip install -r requirements.txt
+uvicorn app:app --reload
+```
+
+Open `http://127.0.0.1:8000`.
+
+### Demo accounts
+
+| Role | Username | Password | What it demonstrates |
+|---|---|---|---|
+| Manager | `manager` | `manager123` | Dashboard, CRM, suppliers, purchase orders, AI forecast, audit log |
+| Operator | `operator` | `operator123` | Staff order entry, stock and low-stock view |
+| Store staff | `store01` | `store01` | Store-specific orders, inventory updates and goods receipt |
+| Customer | `customer` | `customer123` | Shopping, cart, test payment and personal order tracking |
+
+A customer can also create an account from the sign-in page. Do not reuse these demo credentials in production.
+
+## 2. What is implemented
+
+| Exam requirement | Working implementation |
+|---|---|
+| Shared ERP database | SQLite tables for customers, products, variants, stores, suppliers, inventory, orders, order items, payments, returns and purchase orders. Products and suppliers each have at least 20 records after startup migration. |
+| Order process | Online order creation, payment state, store assignment, stock reservation, and `new → packed → shipped → delivered` status flow. Cancellation of eligible orders restores reserved stock. |
+| Supply chain | Low-stock alerts, suggested reorder quantity, supplier delivery lead times, purchase orders and goods receipt that increases store inventory. |
+| CRM | Customer purchase history, New/Regular/VIP segments and automatic `LOYAL10` promotion for the VIP segment (3+ delivered orders). |
+| E-commerce | Responsive customer catalogue, cart, customer registration, simulated card/wallet payment and personal order tracking. |
+| Users and roles | Customer, operator, store staff and manager roles. Each role has a distinct set of screens and API permissions. |
+| BI | Manager KPIs, monthly online revenue-share view, top products and store inventory-pressure table. KPI cards include the decision they support. |
+| AI | Four-week, category-level demand forecast using Ridge regression with lag, moving-average and seasonal features. The dashboard shows model validation metrics. |
+| Audit and backup | Recent business-action audit log and manager-triggered SQLite backup. |
+
+## 3. Main user journey for the defence
+
+1. Sign in as a customer or register a new customer account.
+2. Browse products, add a size/colour variant to the cart and place an order.
+3. Open **My orders** and complete the simulated card or wallet payment.
+4. Sign in as the assigned store employee and move the order through packing, shipping and delivery.
+5. Show the inventory reduction and the low-stock alert with a suggested supplier and reorder quantity.
+6. As a manager, create a purchase order and receive it; the store's stock increases.
+7. Show the manager dashboard, customer segments/automatic VIP promotion and AI forecast.
+
+See [DEMO_RUNBOOK.md](DEMO_RUNBOOK.md) for a timed 10-minute rehearsal plan.
+
+## 4. Run tests and rebuild analytical outputs
+
+From the project root:
+
+```bash
+python -m py_compile app.py data.py analysis.py business_case.py forecast.py diagrams.py
+python test_app.py
+python analysis.py
+python business_case.py
+python forecast.py
+```
+
+`test_app.py` runs integration checks against a temporary database copy. It covers role permissions, order and payment flow, CRM promotion, suppliers, purchase-order receipt, AI output, KPIs, audit and backup.
+
+`diagrams.py` requires the Graphviz system executable (`dot`) as well as the packages in `requirements.txt`.
+
+To rebuild the generated historical data from scratch, run `python data.py` from the project root. **This overwrites the current database and CSV dataset.** Start the app afterwards so startup migrations create demo accounts and add any application-only tables/columns; the generated dataset already includes the supplier catalogue, and migrations safely ensure it is present. The generator keeps the 16-SKU historical sampling stable and adds four catalogue SKUs separately, so the demo catalogue has 20 products without changing the sampled historic sales mix.
+
+## 5. Important scope limits
+
+- All historical operational and customer data are simulated. KPI values are suitable for demonstrating calculations, not for claims about actual company performance.
+- The payment flow is a test-mode status change only; no payment provider is connected and no money is charged.
+- Supplier contact details are placeholder email addresses. Supplier lead times are assumptions in the demo dataset.
+- The AI forecast is an estimate from historical synthetic weekly demand. It is not a guaranteed sales target and does not automatically create purchase orders.
+- Low-stock warnings are in-app; push, SMS and email notifications are not connected.
+- Backups are manager-triggered/manual. A daily schedule requires an external scheduler and is not configured.
+- Courier, payment-provider, messaging and external marketplace integrations are not implemented.
+- Passwords for customer accounts use PBKDF2 hashing, but staff demo accounts remain hard-coded for classroom use. Replace demo credentials, add robust session expiry/CSRF protection, HTTPS, rate limits, secret management and deployment monitoring before production use.
+
+## 6. Submission files
+
+- `EXAM_PRESENTATION.pptx` — three-slide company, competitor and 12-month rollout presentation.
+- `TEAM_CONTRIBUTIONS.md` — one-page contribution allocation for five members.
+- `DEMO_RUNBOOK.md` — 10-minute demo route.
+- `BUSINESS_CASE_SUMMARY.md` — illustrative financial case and assumptions.
+- `figures/` — existing architecture, ERD, BPMN, dashboard, SQL and forecast figures.
+
+The exam brief says teams of 3–4. The five-person split should be submitted only with explicit instructor approval.

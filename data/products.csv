@@ -1,0 +1,17 @@
+product_id,name,category,price
+1,T-shirt Classic,T-shirt,9900
+2,T-shirt Oversize,T-shirt,11900
+3,T-shirt Print A,T-shirt,10900
+4,T-shirt Print B,T-shirt,10900
+5,Hoodie Basic,Hoodie,26900
+6,Hoodie Zip,Hoodie,29900
+7,Sweatshirt Crew,Hoodie,23900
+8,Hoodie Heavy,Hoodie,31900
+9,Trousers Straight,Bottoms,21900
+10,Joggers,Bottoms,19900
+11,Shorts,Bottoms,14900
+12,Kids T-shirt,Kids,8900
+13,Kids Hoodie,Kids,17900
+14,Kids Joggers,Kids,13900
+15,Cap,Accessories,6900
+16,Tote Bag,Accessories,5900

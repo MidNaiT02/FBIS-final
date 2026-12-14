@@ -1,0 +1,20 @@
+# Team contributions — Qazaq Republic Information System
+
+| Student | Role | Main responsibility and evidence in the system |
+|---|---|---|
+| **Akzhigitov Abilkaiyr** | Data & ERP lead | Shared SQLite database, data integrity, product/customer/order/stock records, order-to-stock transaction, schema migrations and README. |
+| **Kurbanaliyev Alibek** | Process & supply chain | Order-status workflow, stock alerts, reorder suggestions, supplier directory, purchase orders and goods receipt. |
+| **Baigaliyev Dastan** | Customer side & roles | Responsive customer catalogue and cart, registration, test-mode checkout, order tracking, and role-based access/screens. |
+| **Bakhramov Abdulaziz** | BI & AI | Management KPIs and decision notes, model-backed four-week demand forecast, forecast validation and dashboard demonstration. |
+| **Shointay Aigerim** | CRM & business/presentation | Customer segments and order history, automatic VIP promotion, competitor analysis, 3-slide presentation and demo runbook. |
+
+## Cross-learning for the defence
+
+- Abilkaiyr ↔ Alibek: database tables, inventory transaction and purchase-order receipt.
+- Dastan ↔ Aigerim: customer journey, customer history and VIP promotion.
+- Abdulaziz ↔ Abilkaiyr: dashboard calculations, source tables and forecast input data.
+- Before the defence, each student should make one small change in the paired member's feature and explain the resulting data flow.
+
+## Team-size check
+
+The supplied exam brief specifies teams of 3–4 students. This allocation contains five students; include the instructor's explicit approval with the submission or ask whether one role must be merged.
