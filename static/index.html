@@ -119,7 +119,7 @@
   <div class="status-stamp">Operations in motion</div>
 </footer>
 <script>
-const $=id=>document.getElementById(id);let S=null,CAT=null,CART=[];
+const $=id=>document.getElementById(id);let S=null,CAT=null,CART=[];let dashboardRefreshTimer=null;
 async function api(method,path,body){const r=await fetch('/api'+path,{method,headers:{'Content-Type':'application/json',...(S?{Authorization:'Bearer '+S.token}:{})},body:body?JSON.stringify(body):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.detail?(Array.isArray(j.detail)?j.detail.map(x=>x.msg).join('; '):j.detail):'Request failed ('+r.status+')');return j}
 const fmt=n=>n==null?'-':Number(n).toLocaleString('en-US');const msg=(id,t,type='ok')=>{if($(id))$(id).innerHTML=`<div class="msg ${type}">${esc(t)}</div>`};const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function authMode(mode){$('signForm').classList.toggle('hide',mode!=='signin');$('regForm').classList.toggle('hide',mode!=='register');$('tabSign').classList.toggle('selected',mode==='signin');$('tabReg').classList.toggle('selected',mode==='register');$('tabSign').setAttribute('aria-selected',String(mode==='signin'));$('tabReg').setAttribute('aria-selected',String(mode==='register'))}
@@ -127,7 +127,7 @@ async function login(){try{S=await api('POST','/login',{username:$('lu').value.t
 async function register(){try{const b={name:$('rn').value.trim(),phone:$('rp').value.trim(),city:$('rc').value.trim(),username:$('ru').value.trim(),password:$('rpass').value};await api('POST','/register',b);$('lu').value=b.username;$('lp').value=b.password;authMode('signin');await login()}catch(e){msg('rm',e.message,'err')}}
 async function startApp(){CAT=await api('GET','/catalog');$('login').classList.add('hide');$('nav').classList.remove('hide');$('main').classList.remove('hide');$('logout').classList.remove('hide');$('skipLink').href='#main';$('brandHome').href='#main';$('who').textContent=S.username+' · '+S.role+(S.store_id?' · store '+S.store_id:'');const menu={customer:[['shop','Shop'],['myorders','My orders']],operator:[['neworder','New order'],['stock','Stock check'],['orders','Orders'],['lowstock','Low stock'],['suppliers','Suppliers']],store:[['orders','Orders'],['lowstock','Low stock'],['stock','Stock check'],['suppliers','Suppliers'],['purchasing','Purchase orders']],manager:[['dash','Dashboard'],['orders','Orders'],['lowstock','Low stock'],['stock','Stock check'],['crm','CRM'],['suppliers','Suppliers'],['purchasing','Purchasing'],['ai','AI forecast'],['audit','Audit log']]};$('nav').innerHTML=menu[S.role].map(([k,n])=>`<button type="button" id="tab_${k}" aria-controls="main" onclick="show('${k}')">${n}</button>`).join('');show(menu[S.role][0][0])}
 function logout(){S=null;CAT=null;CART=[];location.reload()}
-function show(t){document.querySelectorAll('nav button').forEach(b=>{const active=b.id==='tab_'+t;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});const f={shop,myorders,neworder,stock,orders,lowstock,dash,audit,crm,suppliers,purchasing,ai};if(f[t]){f[t]();window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});setTimeout(observeReveals,0)}}
+function show(t){stopDashboardLiveRefresh();document.querySelectorAll('nav button').forEach(b=>{const active=b.id==='tab_'+t;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});const f={shop,myorders,neworder,stock,orders,lowstock,dash,audit,crm,suppliers,purchasing,ai};if(f[t]){f[t]();window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});setTimeout(observeReveals,0)}}
 const prodOpts=()=>CAT.products.map(p=>`<option value="${p.product_id}">${esc(p.name)} · ${fmt(p.price)} KZT</option>`).join('');
 const varOpts=pid=>CAT.variants.filter(v=>v.product_id==pid).map(v=>`<option value="${v.variant_id}">${esc(v.size)} / ${esc(v.colour)}</option>`).join('');
 const variant=v=>CAT.variants.find(x=>x.variant_id==v);const product=v=>CAT.products.find(x=>x.product_id==v.product_id);
@@ -183,6 +183,23 @@ function orderActions(o){let h='';if(NEXT_STATUS[o.status]&&S.role!=='operator'&
 const NEXT_STATUS={new:'packed',packed:'shipped',shipped:'delivered'};async function advance(id,s){try{await api('PATCH',`/orders/${id}/status`,{status:s});orders()}catch(e){alert(e.message)}}async function makeReturn(id){try{await api('POST','/returns',{order_item_id:id,reason:$('rs'+id).value});orders()}catch(e){alert(e.message)}}
 async function lowstock(){try{const r=await api('GET','/low-stock');$('main').innerHTML=`<section class="card"><h2>Low-stock alerts and reorder suggestions</h2><p class="sub">The reorder quantity is calculated from the current stock and reorder level. Create a purchase order directly from an alert.</p><div class="scroll"><table><tr><th>Store</th><th>Product / variant</th><th>On hand</th><th>Reorder level</th><th>Suggested order</th><th>Supplier</th><th>Lead time</th><th>Action</th></tr>${r.map(x=>`<tr><td>${esc(x.store)}</td><td>${esc(x.product)} · ${esc(x.size)} / ${esc(x.colour)}</td><td class="${x.stock_qty===0?'out':'low'}">${x.stock_qty}</td><td>${x.reorder_level}</td><td><input id="rq${x.store_id}_${x.variant_id}" type="number" min="1" max="1000" value="${x.suggested_reorder_qty}" style="width:75px"></td><td>${esc(x.suggested_supplier||'—')}</td><td>${x.delivery_days?x.delivery_days+' days':'—'}</td><td>${(S.role!=='operator'&&x.supplier_id)?`<button class="small primary" onclick="createPO(${x.supplier_id},${x.variant_id},${x.store_id},'rq${x.store_id}_${x.variant_id}')">Create PO</button>`:'—'}</td></tr>`).join('')}</table></div><div id="lowmsg"></div></section>`}catch(e){$('main').innerHTML=`<div class="msg err">${esc(e.message)}</div>`}}
 async function createPO(supplier,variant,store,input){try{const r=await api('POST','/purchase-orders',{supplier_id:supplier,variant_id:variant,store_id:store,quantity:+$(input).value});msg('lowmsg',`Purchase order #${r.purchase_order_id} created. Expected delivery: ${r.expected_at}. Estimated cost: ${fmt(r.estimated_cost)} KZT.`,'ok')}catch(e){msg('lowmsg',e.message,'err')}}
+function stopDashboardLiveRefresh(){
+  if(dashboardRefreshTimer!==null){clearInterval(dashboardRefreshTimer);dashboardRefreshTimer=null;}
+}
+function startDashboardLiveRefresh(){
+  stopDashboardLiveRefresh();
+  dashboardRefreshTimer=setInterval(async()=>{
+    if(!$('livePaidSales')){stopDashboardLiveRefresh();return;}
+    try{
+      const erp=await api('GET','/erp/summary');
+      if($('livePaidSales'))$('livePaidSales').textContent=fmt(erp.paid_sales_total)+' ₸';
+      if($('livePendingValue'))$('livePendingValue').textContent=fmt(erp.pending_checkout_value)+' ₸';
+      if($('liveUnitsOnHand'))$('liveUnitsOnHand').textContent=fmt(erp.units_on_hand);
+      if($('liveLowStockRows'))$('liveLowStockRows').textContent=fmt(erp.low_stock_rows);
+      if($('liveRetailStockValue'))$('liveRetailStockValue').textContent=fmt(erp.retail_stock_value);
+    }catch(error){/* Keep the last successful dashboard values during temporary network errors. */}
+  },10000);
+}
 async function dash(){
   try{
     const [k,erp,movements]=await Promise.all([
@@ -192,12 +209,12 @@ async function dash(){
       <section class="card"><h2>ERP · live operational totals</h2>
         <p class="sub">These totals refresh from the shared database and include current-day transactions.</p>
         <div class="kpis">
-          <div class="kpi"><strong>${fmt(erp.paid_sales_total)} ₸</strong><span>Paid sales · all time</span><div class="decision">Decision: monitor realized paid order value.</div></div>
-          <div class="kpi"><strong>${fmt(erp.pending_checkout_value)} ₸</strong><span>Pending checkout value</span><div class="decision">Decision: follow up unpaid customer orders.</div></div>
-          <div class="kpi"><strong>${fmt(erp.units_on_hand)}</strong><span>Units on hand</span><div class="decision">Decision: balance replenishment across stores.</div></div>
-          <div class="kpi"><strong>${erp.low_stock_rows}</strong><span>Low-stock inventory rows</span><div class="decision">Decision: prioritize purchase orders.</div></div>
+          <div class="kpi"><strong id="livePaidSales" aria-live="polite">${fmt(erp.paid_sales_total)} ₸</strong><span>Paid sales · all time</span><div class="decision">Decision: monitor realized paid order value.</div></div>
+          <div class="kpi"><strong id="livePendingValue">${fmt(erp.pending_checkout_value)} ₸</strong><span>Pending checkout value</span><div class="decision">Decision: follow up unpaid customer orders.</div></div>
+          <div class="kpi"><strong id="liveUnitsOnHand">${fmt(erp.units_on_hand)}</strong><span>Units on hand</span><div class="decision">Decision: balance replenishment across stores.</div></div>
+          <div class="kpi"><strong id="liveLowStockRows">${erp.low_stock_rows}</strong><span>Low-stock inventory rows</span><div class="decision">Decision: prioritize purchase orders.</div></div>
         </div>
-        <p class="footnote">Stock retail value estimate: ${fmt(erp.retail_stock_value)} ₸. This uses catalogue retail prices, not supplier cost.</p>
+        <p class="footnote">Stock retail value estimate: <span id="liveRetailStockValue">${fmt(erp.retail_stock_value)}</span> ₸. This uses catalogue retail prices, not supplier cost.</p>
       </section>
       <section class="kpis">
         <div class="kpi"><strong>${k.online_share}%</strong><span>Online share of delivered revenue</span><div class="decision">Decision: invest in online conversion if below ${k.target}% target.</div></div>
@@ -211,6 +228,7 @@ async function dash(){
       <section class="card"><h2>Top products by delivered revenue</h2><div class="scroll"><table><tr><th>Product</th><th>Revenue (KZT)</th></tr>${k.top_products.map(x=>`<tr><td>${esc(x.product)}</td><td>${fmt(x.revenue)}</td></tr>`).join('')}</table></div></section>
       <section class="card"><h2>Stores with inventory pressure</h2><div class="scroll"><table><tr><th>Store</th><th>City</th><th>Low-stock variants</th><th>Out of stock</th></tr>${k.worst_stores.map(x=>`<tr><td>${esc(x.store)}</td><td>${esc(x.city)}</td><td>${x.low}</td><td>${x.zero}</td></tr>`).join('')}</table></div></section>
       <section class="card"><h2>Inventory movement ledger · latest 12</h2><p class="sub">Every stock change is recorded with its before/after quantity and business reference.</p><div class="scroll"><table><tr><th>Date</th><th>Movement</th><th>Product</th><th>Store</th><th>Change</th><th>Stock</th><th>Reference</th></tr>${movements.map(m=>`<tr><td>${esc(m.created_at)}</td><td>${esc(m.movement_type.replaceAll('_',' '))}</td><td>${esc(m.product)} · ${esc(m.size)} / ${esc(m.colour)}</td><td>${esc(m.store)}</td><td>${m.quantity_delta>0?'+':''}${m.quantity_delta}</td><td>${m.stock_before} → ${m.stock_after}</td><td>${esc(m.reference_type)} #${m.reference_id??'—'}</td></tr>`).join('')}</table></div><button onclick="makeBackup()">Create database backup</button><div id="backupmsg"></div></section>`;
+    startDashboardLiveRefresh();
   }catch(e){$('main').innerHTML=`<div class="msg err">${esc(e.message)}</div>`}
 }
 async function makeBackup(){try{const r=await api('POST','/backup');msg('backupmsg','Backup saved: '+r.file,'ok')}catch(e){msg('backupmsg',e.message,'err')}}
