@@ -25,3 +25,12 @@ Thumbs.db
 *.db-wal
 *.db-shm
 backups/
+
+# Python and local environment artifacts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.env.*
+!.env.example
