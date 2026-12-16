@@ -1,14 +1,33 @@
 # Competitor research sources
 
-Research checked on 14 December 2026. The slide deck compares official platform documentation at a high level; these products are marketplaces and seller tools, whereas the Qazaq Republic prototype is an internal retailer information system.
+Research checked on 16 December 2026. The direct competitors below are apparel retailers operating customer-facing online and store channels in Kazakhstan. This compares public customer-facing information only; it does not claim to know each retailer's internal ERP architecture.
 
-1. **Kaspi — Seller shop cabinet overview.** Describes seller functions for managing products, delivery, orders, warehouses, order managers and seller ratings. https://guide.kaspi.kz/partner/ru/shop/office/general/q1354
-2. **Kaspi — Customer Shop overview.** Describes marketplace catalogue, customer reviews, store ratings, payment methods and delivery/collection options. https://guide.kaspi.kz/client/ru/shop/choice/q1057
-3. **Wildberries — Seller portal.** Describes seller analytics, demand and sales-funnel tools, event calendar, stock history, regional supply information and buyer/search insights. https://seller.wildberries.ru/about-portal/ru/ru
-4. **Wildberries — Seller portal home page (Kazakhstan).** Describes analytics, promotion, finance, order tasks and seller statistics. https://seller.wildberries.ru/instructions/ru/kz/material/main-page-of-the-sellers-portal-kazakhstan
+## Direct apparel competitors
 
-## How to present the comparison accurately
+1. **LC Waikiki Kazakhstan — official online shop.** The Kazakhstan site presents apparel across women, men, children and home, with customer-support, order-status and returns information.
+   - https://www.lcwaikiki.kz/
+   - https://www.lcwaikiki.kz/kontakty
+2. **Zara Kazakhstan — official online shop and store locator.** The Kazakhstan site offers online collections and local stores. Its help pages describe a 30-day return period and store-return options.
+   - https://www.zara.com/kz/en/
+   - https://www.zara.com/kz/ru/z-magaziny-st1404.html
+   - https://www.zara.com/kz/ru/help-center/HowToReturn
+3. **Befree — official retailer return policy.** Its public policy describes store returns and refunds using the original payment method.
+   - https://befree.ru/refund
 
-- Do not say that Kaspi or Wildberries lack inventory, order, or analytics tools; their public materials describe these capabilities.
-- The project's advantage is its integrated internal workflow for this case: store-level size/colour inventory, direct customer accounts and order records, supplier purchase orders, a CRM promotion rule and one forecast view.
-- This prototype can complement marketplace sales channels. It does not contain live marketplace connectors.
+## Sales-channel context (not direct apparel-brand competitors)
+
+- **Kaspi Magazin** and **Wildberries** are marketplace and seller-channel alternatives. Their public seller portals describe order, warehouse, stock and analytics capabilities. They should not be presented as clothing-brand competitors.
+- Kaspi seller documentation: https://guide.kaspi.kz/partner/ru/shop/office/general/q1354
+- Wildberries seller portal: https://seller.wildberries.ru/about-portal/ru/ru
+
+## Accurate positioning for the presentation
+
+- LC Waikiki, Zara and Befree are apparel-retail competitors with established customer-facing online/store touchpoints.
+- Kaspi and Wildberries are marketplace channels that a retailer may use for reach; they are a separate category.
+- The prototype's differentiator is its integrated internal workflow: customer orders, item-level store inventory, supplier purchase orders, customer purchase history, a VIP promotion rule and a shared-database demand forecast.
+- Do not claim that competitors lack ERP, inventory, CRM or analytics systems. The cited public pages do not establish their internal systems.
+- The prototype has no live integrations to these retailers, marketplaces, couriers or payment providers.
+
+## Research limits
+
+This is a feature-level desk comparison of public official pages, not a market-share study, price audit, customer survey or teardown of proprietary systems. Do not use it to make unsupported claims about sales volume, market share or competitor back-office capabilities.

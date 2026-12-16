@@ -5,7 +5,7 @@
 | Time | Presenter | Demonstration |
 |---:|---|---|
 | 0:00–0:45 | Aigerim | Introduce Qazaq Republic and the three problems: online revenue opportunity, fulfilment/stock visibility and repeat-customer retention. Clarify that project data are simulated. |
-| 0:45–2:15 | Dastan | Register or sign in as `customer / customer123`; browse the catalogue; select a product size/colour; add it to the cart; place the order; pay with the test card option; show My orders tracking. |
+| 0:45–2:15 | Dastan | Register or sign in as `customer / customer123`; browse the catalogue; select a product size/colour; add it to the cart; place the order; open My orders; confirm the assigned store and pay with the test card option; show order tracking. |
 | 2:15–3:30 | Alibek | Sign out and sign in as the store assigned in the order response (e.g. `store04 / store04`); open Orders; advance new → packed → shipped → delivered. Explain the state transition and payment check. |
 | 3:30–5:00 | Abilkaiyr | Show Stock check and the inventory reduction for the ordered variant. Open the Low stock view and explain the supplier, lead time and suggested reorder quantity. |
 | 5:00–6:30 | Alibek | Create a purchase order from a low-stock row; open Purchase orders; receive goods; return to Stock check to show the stock increase. |
@@ -17,8 +17,8 @@
 
 1. Install dependencies and start the server: `python -m pip install -r requirements.txt` then `uvicorn app:app --reload`.
 2. Check the server is available at `http://127.0.0.1:8000` and run `python test_app.py` before the defence.
-3. Use the seeded demo customer or register a fresh one. The customer role is attached to its own profile and order history.
-4. When a customer order is placed, note the returned `store_id`; sign in with `storeNN / storeNN` for that store. Do not assume the order goes to store01.
+3. The seeded customer account includes prior store-purchase history. My orders now shows both online and store-channel purchases. Register a fresh customer for a clean end-to-end order demonstration.
+4. The My orders card displays the assigned store name, city and `storeNN` account. Use that exact store account for fulfilment; do not assume the order goes to store01.
 5. For the replenishment demonstration, select a low-stock row with a supplier shown and use its suggested quantity.
 6. Use Manager credentials only for the manager dashboard, CRM, suppliers, purchase orders, AI forecast and audit log.
 
@@ -26,5 +26,5 @@
 
 - Payment is simulated; no real card or wallet transaction occurs.
 - Data and supplier lead times are synthetic examples, not Qazaq Republic's verified records.
-- The demand forecast supports planning but does not automatically issue purchase orders.
+- The demand forecast reads delivered order lines from the shared SQLite database and reports four-week validation metrics against a seasonal-naive baseline; it supports planning and does not automatically issue purchase orders.
 - The supplier contacts are placeholders, and no courier, marketplace or payment-provider API is integrated.

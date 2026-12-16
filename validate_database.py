@@ -59,6 +59,10 @@ def validate() -> int:
         "duplicate supplier-product pairs": "SELECT COUNT(*) FROM (SELECT supplier_id,product_id FROM SupplierProducts GROUP BY supplier_id,product_id HAVING COUNT(*)>1)",
         "orphan inventory movements": "SELECT COUNT(*) FROM InventoryMovements m LEFT JOIN Inventory i ON i.store_id=m.store_id AND i.variant_id=m.variant_id WHERE i.store_id IS NULL",
         "invalid inventory movement arithmetic": "SELECT COUNT(*) FROM InventoryMovements WHERE quantity_delta != stock_after-stock_before OR stock_before<0 OR stock_after<0",
+        "orders before customer registration": "SELECT COUNT(*) FROM Orders o JOIN Customers c ON c.customer_id=o.customer_id WHERE datetime(o.created_at)<datetime(c.created_at)",
+        "cancelled orders still marked paid": "SELECT COUNT(*) FROM Orders WHERE status='cancelled' AND payment_status='paid'",
+        "paid or refunded orders missing matching payment ledger": """SELECT COUNT(*) FROM Orders o LEFT JOIN Payments p ON p.order_id=o.order_id
+            WHERE o.payment_status IN ('paid','refunded') AND (p.payment_id IS NULL OR p.status!=o.payment_status)""",
     }
     print("\nBusiness integrity checks:")
     for label, query in checks.items():
