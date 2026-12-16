@@ -12,13 +12,16 @@ import os
 import secrets
 import shutil
 import sqlite3
+import urllib.parse
 from datetime import datetime, timedelta
-from typing import Optional
+from typing import Optional, Literal
+from contextlib import closing
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Query
 from fastapi.responses import FileResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+import crm as crm_policy
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 DB = os.environ.get("QR_DB", os.path.join(BASE, "data", "qazaq_republic.db"))
@@ -337,12 +340,12 @@ def logout(authorization: Optional[str] = Header(None), u=Depends(auth)):
 @app.get("/api/me")
 def me(u=Depends(auth)):
     need(u, "customer")
-    c = db()
-    row = dict(c.execute("SELECT name,phone,city FROM Customers WHERE customer_id=?", (u["customer_id"],)).fetchone())
-    segment, _ = customer_segment(c, u["customer_id"])
-    p = c.execute("SELECT MAX(discount_pct) FROM Promotions WHERE segment=? AND active=1", (segment,)).fetchone()[0]
-    c.close()
-    return dict(row, segment=segment, discount_pct=p or 0)
+    with closing(db()) as c:
+        c.execute("BEGIN")
+        row = dict(c.execute("SELECT name,phone,city FROM Customers WHERE customer_id=?", (u["customer_id"],)).fetchone())
+        price = crm_policy.pricing(c, u["customer_id"], 0)
+        return dict(row, segment=price["segment"], delivered_orders=price["delivered_orders"],
+                    discount_pct=price["discount_pct"], promotion=price["promotion"])
 
 
 class Register(BaseModel):
@@ -358,7 +361,7 @@ def register(b: Register):
     c = db()
     try:
         c.execute("BEGIN IMMEDIATE")
-        existing = c.execute("SELECT customer_id FROM Customers WHERE phone=?", (b.phone,)).fetchone()
+        existing = crm_policy.matching_customer(c, b.phone)
         if existing:
             raise sqlite3.IntegrityError("phone already belongs to a customer")
         cid = c.execute("INSERT INTO Customers(name,phone,city,created_at) VALUES(?,?,?,?)", (b.name, b.phone, b.city, now())).lastrowid
@@ -412,43 +415,69 @@ class NewOrder(BaseModel):
     quantity: int = Field(default=1, ge=1, le=20)
     address: Optional[str] = Field(default=None, min_length=5, max_length=200)
     items: list[CartLine] = Field(default_factory=list, max_length=20)
+    promo_code: Optional[str] = Field(default=None, max_length=32)
 
 
 def customer_segment(c, customer_id):
-    count = c.execute("SELECT COUNT(*) FROM Orders WHERE customer_id=? AND status='delivered'", (customer_id,)).fetchone()[0]
-    return ("VIP" if count >= 3 else ("Regular" if count >= 2 else "New")), count
+    return crm_policy.customer_segment(c, customer_id)
+
+
+def cart_quantities(b):
+    lines = b.items or ([CartLine(variant_id=b.variant_id, quantity=b.quantity)] if b.variant_id else [])
+    if not lines:
+        raise HTTPException(422, "Add at least one item to the order")
+    quantities = {}
+    for line in lines:
+        quantities[line.variant_id] = quantities.get(line.variant_id, 0) + line.quantity
+    if any(q > 20 for q in quantities.values()):
+        raise HTTPException(422, "Maximum quantity per variant is 20")
+    return quantities
+
+
+@app.post("/api/checkout/preview")
+def preview(b: NewOrder, u=Depends(auth)):
+    """Read-only quote; identity, prices and eligibility are rechecked when ordering."""
+    need(u, "customer", "operator", "manager")
+    quantities = cart_quantities(b)
+    with closing(db()) as c:
+        c.execute("BEGIN")
+        if u["role"] == "customer":
+            cid = u["customer_id"]  # recipient fields never control loyalty
+        else:
+            customer = crm_policy.staff_customer(c, b.customer_name, b.phone)
+            cid = customer["customer_id"] if customer else None
+        subtotal = 0
+        for vid, qty in quantities.items():
+            row = c.execute("SELECT p.price FROM ProductVariants v JOIN Products p USING(product_id) WHERE v.variant_id=?", (vid,)).fetchone()
+            if not row:
+                raise HTTPException(404, f"Unknown product variant {vid}")
+            subtotal += row["price"] * qty
+        return crm_policy.pricing(c, cid, subtotal, b.promo_code)
 
 
 @app.post("/api/orders")
 def create_order(b: NewOrder, u=Depends(auth)):
     need(u, "customer", "operator", "manager")
-    lines = b.items or ([CartLine(variant_id=b.variant_id, quantity=b.quantity)] if b.variant_id else [])
-    if not lines:
-        raise HTTPException(422, "Add at least one item to the order")
-    quantities: dict[int, int] = {}
-    for line in lines:
-        quantities[line.variant_id] = quantities.get(line.variant_id, 0) + line.quantity
-    if any(q > 20 for q in quantities.values()):
-        raise HTTPException(422, "Maximum quantity per variant is 20")
+    quantities = cart_quantities(b)
     c = db()
     try:
         c.execute("BEGIN IMMEDIATE")
         if u["role"] == "customer":
             cu = c.execute("SELECT customer_id,name,phone,city FROM Customers WHERE customer_id=?", (u["customer_id"],)).fetchone()
             cid, customer_name, phone = cu["customer_id"], cu["name"], cu["phone"]
-            city = cu["city"]
+            city = b.city if "city" in b.model_fields_set else cu["city"]
             if not b.address:
                 raise HTTPException(422, "Enter a delivery address")
         else:
-            if not b.customer_name or not b.phone:
-                raise HTTPException(422, "Customer name and phone are required for staff orders")
-            cu = c.execute("SELECT customer_id FROM Customers WHERE phone=?", (b.phone,)).fetchone()
+            cu = crm_policy.staff_customer(c, b.customer_name, b.phone)
             if cu:
                 cid = cu["customer_id"]
-                c.execute("UPDATE Customers SET name=?,city=? WHERE customer_id=?", (b.customer_name, b.city, cid))
+                customer_name, phone = cu["name"], cu["phone"]
             else:
-                cid = c.execute("INSERT INTO Customers(name,phone,city,created_at) VALUES(?,?,?,?)", (b.customer_name, b.phone, b.city, now())).lastrowid
-            customer_name, phone, city = b.customer_name, b.phone, b.city
+                customer_name, phone = b.customer_name.strip(), b.phone.strip()
+                cid = c.execute("INSERT INTO Customers(name,phone,city,created_at) VALUES(?,?,?,?)",
+                                (customer_name, phone, b.city, now())).lastrowid
+            city = b.city
         details = {}
         for vid, qty in quantities.items():
             v = c.execute("""SELECT v.variant_id,v.product_id,v.size,v.colour,p.name,p.price
@@ -456,6 +485,9 @@ def create_order(b: NewOrder, u=Depends(auth)):
             if not v:
                 raise HTTPException(404, f"Unknown product variant {vid}")
             details[vid] = dict(v)
+        subtotal = sum(details[vid]["price"] * qty for vid, qty in quantities.items())
+        price = crm_policy.pricing(c, cid, subtotal, b.promo_code)
+        segment, promo, discount, total = (price[k] for k in ("segment", "promotion", "discount_amount", "total"))
         stores = c.execute("SELECT store_id,name,city FROM Stores ORDER BY store_id").fetchall()
         candidates = []
         for store in stores:
@@ -473,12 +505,6 @@ def create_order(b: NewOrder, u=Depends(auth)):
         if not candidates:
             raise HTTPException(409, "No single store has enough stock for the complete cart")
         _, best, stock_rows = max(candidates, key=lambda x: (x[1]["city"].casefold() == city.casefold(), x[0], -x[1]["store_id"]))
-        subtotal = sum(details[vid]["price"] * qty for vid, qty in quantities.items())
-        segment, delivered_count = customer_segment(c, cid)
-        promo = c.execute("SELECT code,discount_pct FROM Promotions WHERE segment=? AND active=1 ORDER BY discount_pct DESC LIMIT 1", (segment,)).fetchone()
-        discount_pct = promo["discount_pct"] if promo else 0
-        discount = int(round(subtotal * discount_pct / 100))
-        total = subtotal - discount
         pay_status = "pending" if u["role"] == "customer" else "paid"
         oid = c.execute("""INSERT INTO Orders(customer_id,channel,store_id,status,created_at,total,payment_status,discount_amount,promo_code)
                            VALUES(?,?,?,?,?,?,?,?,?)""", (cid, "online", best["store_id"], "new", now(), total, pay_status, discount, promo["code"] if promo else None)).lastrowid
@@ -502,7 +528,7 @@ def create_order(b: NewOrder, u=Depends(auth)):
         low_alerts = [vid for vid, qty in quantities.items() if stock_rows[vid]["stock_qty"] - qty <= stock_rows[vid]["reorder_level"]]
         return dict(order_id=oid, store=f"{best['name']} ({best['city']})", store_id=best["store_id"], total=total,
                     subtotal=subtotal, discount_amount=discount, promo_code=promo["code"] if promo else None,
-                    payment_status=pay_status, segment=segment, stock_left=(next(iter(stock_rows.values()))["stock_qty"]-next(iter(quantities.values())) if len(quantities)==1 else {str(vid): stock_rows[vid]["stock_qty"]-qty for vid,qty in quantities.items()}),
+                    payment_status=pay_status, segment=segment, customer_id=cid, discount_pct=price["discount_pct"], stock_left=(next(iter(stock_rows.values()))["stock_qty"]-next(iter(quantities.values())) if len(quantities)==1 else {str(vid): stock_rows[vid]["stock_qty"]-qty for vid,qty in quantities.items()}),
                     stock_by_variant={str(vid): stock_rows[vid]["stock_qty"]-qty for vid,qty in quantities.items()},
                     low_stock_alert=bool(low_alerts), message=f"Order {oid} assigned to {best['name']}; {len(quantities)} product variant(s) reserved.")
     except HTTPException:
@@ -934,48 +960,88 @@ def receive_purchase_order(poid: int, u=Depends(auth)):
         c.close()
 
 
+def crm_profiles(c):
+    # Aggregate once per order; ranking is global and includes ties at the cutoff.
+    end = datetime.now().date() + timedelta(days=1)
+    start = end - timedelta(days=365)
+    rows = c.execute("""WITH customer_orders AS (
+        SELECT cu.customer_id,cu.name,cu.phone,cu.city,cu.created_at,
+               COUNT(o.order_id) AS delivered_orders, COALESCE(SUM(o.total),0) AS lifetime_value,
+               MAX(COALESCE(o.delivered_at,o.created_at)) AS last_purchase,
+               COUNT(CASE WHEN COALESCE(o.delivered_at,o.created_at)>=?
+                           AND COALESCE(o.delivered_at,o.created_at)<? THEN 1 END) AS orders_365d
+        FROM Customers cu LEFT JOIN Orders o ON o.customer_id=cu.customer_id AND o.status='delivered'
+        GROUP BY cu.customer_id),
+        ranked AS (SELECT *,RANK() OVER(ORDER BY lifetime_value DESC) AS r,
+            SUM(CASE WHEN lifetime_value>0 THEN 1 ELSE 0 END) OVER() AS buyers FROM customer_orders)
+        SELECT customer_id,name,phone,city,created_at,delivered_orders,lifetime_value,last_purchase,orders_365d,
+               (lifetime_value>0 AND r<=(buyers+9)/10) AS valuable
+        FROM ranked ORDER BY lifetime_value DESC,customer_id""", (start.isoformat(), end.isoformat()))
+    return [crm_policy.annotate(r) for r in rows]
+
+
 @app.get("/api/crm/segments")
-def crm_segments(u=Depends(auth)):
+def crm_segments(q: str = Query("", max_length=100),
+                 segment: Optional[Literal["New", "Regular", "VIP"]] = None,
+                 repeat_only: bool = False, valuable_only: bool = False,
+                 offset: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=100),
+                 u=Depends(auth)):
     need(u, "manager", "operator")
-    c = db()
-    # Segment totals are calculated across all customers before limiting the visible list.
-    segment_rows = c.execute("""WITH customer_orders AS (
-        SELECT cu.customer_id,COUNT(DISTINCT CASE WHEN o.status='delivered' THEN o.order_id END) AS delivered_orders
-        FROM Customers cu LEFT JOIN Orders o ON o.customer_id=cu.customer_id
-        GROUP BY cu.customer_id
-    )
-    SELECT CASE WHEN delivered_orders>=3 THEN 'VIP'
-                WHEN delivered_orders>=2 THEN 'Regular' ELSE 'New' END AS segment,
-           COUNT(*) AS customer_count
-    FROM customer_orders GROUP BY segment""").fetchall()
-    summary = {segment: 0 for segment in ("VIP", "Regular", "New")}
-    summary.update({r["segment"]: r["customer_count"] for r in segment_rows})
-    rows = [dict(r) for r in c.execute("""SELECT cu.customer_id,cu.name,cu.phone,cu.city,COUNT(DISTINCT CASE WHEN o.status='delivered' THEN o.order_id END) AS delivered_orders,
-        COALESCE(SUM(CASE WHEN o.status='delivered' THEN o.total ELSE 0 END),0) AS lifetime_value,
-        CASE WHEN COUNT(DISTINCT CASE WHEN o.status='delivered' THEN o.order_id END)>=3 THEN 'VIP'
-             WHEN COUNT(DISTINCT CASE WHEN o.status='delivered' THEN o.order_id END)>=2 THEN 'Regular' ELSE 'New' END AS segment
-        FROM Customers cu LEFT JOIN Orders o ON o.customer_id=cu.customer_id GROUP BY cu.customer_id ORDER BY lifetime_value DESC,cu.customer_id LIMIT 100""")]
-    promo = dict(c.execute("SELECT code,segment,discount_pct FROM Promotions WHERE active=1 ORDER BY discount_pct DESC LIMIT 1").fetchone())
-    c.close()
-    return dict(summary=summary, promotion=promo, customers=rows, customer_list_limit=100)
+    with closing(db()) as c:
+        c.execute("BEGIN")
+        profiles = crm_profiles(c)
+        # WITH customer_orders AS aggregates all customers before selecting the page.
+        summary = {tier: sum(p["segment"] == tier for p in profiles) for tier in ("VIP","Regular","New")}
+        key = q.strip().casefold()
+        number = crm_policy.phone_digits(key) if all(ch in "0123456789 +-()" for ch in key) else ""
+        matches = [p for p in profiles
+                   if (not segment or p["segment"] == segment)
+                   and (not repeat_only or p["repeat"]) and (not valuable_only or p["valuable"])
+                   and (not key or key == str(p["customer_id"]) or key in (p["name"] or "").casefold()
+                        or (number and number in crm_policy.phone_digits(p["phone"])))]
+        offset = min(offset, ((len(matches)-1)//limit)*limit) if matches else 0
+        offers = {tier: crm_policy.promotion(c, tier) for tier in summary}
+        for p in matches[offset:offset+limit]:
+            p["promotion"] = offers[p["segment"]]
+        return dict(summary=summary, promotion=offers["VIP"], total=len(profiles),
+                    repeat=sum(p["repeat"] for p in profiles), valuable=sum(p["valuable"] for p in profiles),
+                    customers=matches[offset:offset+limit], matches=len(matches), offset=offset,
+                    customer_list_limit=limit)
 
 
 @app.get("/api/customers/{customer_id}/history")
 def customer_history(customer_id: int, u=Depends(auth)):
     need(u, "manager", "operator", "store")
-    c = db()
-    query = """SELECT o.order_id,o.status,o.created_at,o.total,o.discount_amount,o.promo_code,s.name AS store,
-        GROUP_CONCAT(p.name || ' x' || oi.quantity, ', ') AS items
+    with closing(db()) as c:
+        return crm_history(c, customer_id, u)
+
+
+def crm_history(c, customer_id, u):
+    query = """SELECT o.order_id,o.status,o.payment_status,o.created_at,o.delivered_at,o.channel,o.total,
+        o.total+o.discount_amount AS subtotal,o.discount_amount,o.promo_code,s.name AS store,
+        GROUP_CONCAT(p.name || ' ' || v.size || '/' || v.colour || ' ×' || oi.quantity ||
+            CASE WHEN r.reason IS NOT NULL THEN ' (return: ' || r.reason || ')' ELSE '' END, ', ') AS items
         FROM Orders o JOIN Stores s ON s.store_id=o.store_id JOIN OrderItems oi ON oi.order_id=o.order_id
         JOIN ProductVariants v ON v.variant_id=oi.variant_id JOIN Products p ON p.product_id=v.product_id
-        WHERE o.customer_id=?"""
+        LEFT JOIN Returns r ON r.order_item_id=oi.order_item_id WHERE o.customer_id=?"""
     args = [customer_id]
     if u["role"] == "store":
         query += " AND o.store_id=?"; args.append(u["store_id"])
-    query += " GROUP BY o.order_id ORDER BY o.order_id DESC LIMIT 100"
-    rows = [dict(r) for r in c.execute(query, args)]
-    c.close()
-    return rows
+    query += " GROUP BY o.order_id ORDER BY o.order_id DESC"
+    return [dict(r) for r in c.execute(query,args)]
+
+
+@app.get("/api/crm/customers/{customer_id}")
+def crm_profile(customer_id: int, u=Depends(auth)):
+    need(u, "manager", "operator")
+    with closing(db()) as c:
+        c.execute("BEGIN")
+        profile = next((p for p in crm_profiles(c) if p["customer_id"] == customer_id), None)
+        if profile is None:
+            raise HTTPException(404, "Customer not found")
+        profile["promotion"] = crm_policy.promotion(c, profile["segment"])
+        profile["orders"] = crm_history(c, customer_id, u)
+        return profile
 
 
 _FORECAST_CACHE: dict = {}
@@ -989,13 +1055,23 @@ def _demand_signature(c):
 
 
 def _warm_forecast_cache():
-    """Train the forecast once in the background at start-up so the first AI screen opens instantly."""
+    """Train the forecast once in the background at start-up so the first AI screen opens instantly.
+
+    The database is opened read-only (it is never created or locked for writing) and closed as soon as
+    the weekly demand is loaded; training then runs on the in-memory copy.
+    """
     try:
-        c = db()
+        import forecast as F
+        uri = "file:" + urllib.parse.quote(os.path.abspath(DB).replace(os.sep, "/")) + "?mode=ro"
+        c = sqlite3.connect(uri, uri=True, timeout=15)
+        c.row_factory = sqlite3.Row
         try:
-            _forecast_model(c)
+            key = _demand_signature(c)
+            prepared = F.load_weekly_demand(c)
         finally:
             c.close()
+        if _FORECAST_CACHE.get("key") != key:
+            _FORECAST_CACHE.update(key=key, result=F.run(prepared=prepared), trained_at=now())
     except Exception:
         pass   # the endpoint will retry and report any error to the user
 
@@ -1267,8 +1343,9 @@ def audit_log(u=Depends(auth)):
 @app.post("/api/backup")
 def backup(u=Depends(auth)):
     need(u, "manager")
-    os.makedirs(os.path.join(BASE, "backups"), exist_ok=True)
-    dst = os.path.join(BASE, "backups", f"qazaq_republic_{datetime.now():%Y%m%d_%H%M%S}.db")
+    backup_dir = os.environ.get("QR_BACKUP_DIR", os.path.join(BASE, "backups"))
+    os.makedirs(backup_dir, exist_ok=True)
+    dst = os.path.join(backup_dir, f"qazaq_republic_{datetime.now():%Y%m%d_%H%M%S}.db")
     src = db(); out = sqlite3.connect(dst)
     try:
         src.backup(out)

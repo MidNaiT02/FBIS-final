@@ -134,13 +134,13 @@ const fmt=n=>n==null?'-':Number(n).toLocaleString('en-US');const msg=(id,t,type=
 function authMode(mode){$('signForm').classList.toggle('hide',mode!=='signin');$('regForm').classList.toggle('hide',mode!=='register');$('tabSign').classList.toggle('selected',mode==='signin');$('tabReg').classList.toggle('selected',mode==='register');$('tabSign').setAttribute('aria-selected',String(mode==='signin'));$('tabReg').setAttribute('aria-selected',String(mode==='register'))}
 async function login(){try{S=await api('POST','/login',{username:$('lu').value.trim(),password:$('lp').value});await startApp()}catch(e){msg('lm',e.message,'err')}}
 async function register(){try{const b={name:$('rn').value.trim(),phone:$('rp').value.trim(),city:$('rc').value.trim(),username:$('ru').value.trim(),password:$('rpass').value};await api('POST','/register',b);$('lu').value=b.username;$('lp').value=b.password;authMode('signin');await login()}catch(e){msg('rm',e.message,'err')}}
-async function startApp(){sessionStorage.setItem('s',JSON.stringify(S));CART=JSON.parse(sessionStorage.getItem('cart:'+S.username)||'[]');CAT=await api('GET','/catalog');$('login').classList.add('hide');$('nav').classList.remove('hide');$('main').classList.remove('hide');$('logout').classList.remove('hide');$('skipLink').href='#main';$('brandHome').href='#main';$('who').textContent=S.username+' · '+(S.role_group==='staff'?'staff ('+S.role+')':S.role)+(S.store_id?' · store '+S.store_id:'');const menu={customer:[['shop','Shop'],['myorders','My orders']],operator:[['neworder','New order'],['stock','Stock check'],['orders','Orders'],['lowstock','Low stock'],['suppliers','Suppliers']],store:[['orders','Orders'],['lowstock','Low stock'],['stock','Stock check'],['suppliers','Suppliers'],['purchasing','Purchase orders']],manager:[['dash','Dashboard'],['orders','Orders'],['lowstock','Low stock'],['stock','Stock check'],['crm','CRM'],['suppliers','Suppliers'],['purchasing','Purchasing'],['ai','AI forecast'],['audit','Audit log']]};$('nav').innerHTML=menu[S.role].map(([k,n])=>`<button type="button" id="tab_${k}" aria-controls="main" onclick="show('${k}')">${n}</button>`).join('');show(menu[S.role][0][0])}
+async function startApp(){sessionStorage.setItem('s',JSON.stringify(S));CART=JSON.parse(sessionStorage.getItem('cart:'+S.username)||'[]');CAT=await api('GET','/catalog');$('login').classList.add('hide');$('nav').classList.remove('hide');$('main').classList.remove('hide');$('logout').classList.remove('hide');$('skipLink').href='#main';$('brandHome').href='#main';$('who').textContent=S.username+' · '+(S.role_group==='staff'?'staff ('+S.role+')':S.role)+(S.store_id?' · store '+S.store_id:'');const menu={customer:[['shop','Shop'],['myorders','My orders']],operator:[['neworder','New order'],['crm','CRM'],['stock','Stock check'],['orders','Orders'],['lowstock','Low stock'],['suppliers','Suppliers']],store:[['orders','Orders'],['lowstock','Low stock'],['stock','Stock check'],['suppliers','Suppliers'],['purchasing','Purchase orders']],manager:[['dash','Dashboard'],['orders','Orders'],['lowstock','Low stock'],['stock','Stock check'],['crm','CRM'],['suppliers','Suppliers'],['purchasing','Purchasing'],['ai','AI forecast'],['audit','Audit log']]};$('nav').innerHTML=menu[S.role].map(([k,n])=>`<button type="button" id="tab_${k}" aria-controls="main" onclick="show('${k}')">${n}</button>`).join('');show(menu[S.role][0][0])}
 async function logout(){try{await api('POST','/logout')}catch(e){}sessionStorage.clear();location.reload()}
 function show(t){CURRENT_VIEW=t;stopDashboardLiveRefresh();document.querySelectorAll('nav button').forEach(b=>{const active=b.id==='tab_'+t;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});const f={shop,myorders,neworder,stock,orders,lowstock,dash,audit,crm,suppliers,purchasing,ai};if(f[t]){f[t]();window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});setTimeout(observeReveals,0)}}
 const prodOpts=()=>CAT.products.map(p=>`<option value="${p.product_id}">${esc(p.name)} · ${fmt(p.price)} KZT</option>`).join('');
 const varOpts=pid=>CAT.variants.filter(v=>v.product_id==pid).map(v=>`<option value="${v.variant_id}">${esc(v.size)} / ${esc(v.colour)}</option>`).join('');
 const variant=v=>CAT.variants.find(x=>x.variant_id==v);const product=v=>CAT.products.find(x=>x.product_id==v.product_id);
-let ME=null;
+let ME=null, cartQuoteRequest=0, checkoutBusy=false;
 const uniq=a=>[...new Set(a)];
 const options=(a,all)=>(all?`<option value="">${all}</option>`:'')+a.map(x=>`<option>${esc(x)}</option>`).join('');
 const field=(id,label,control)=>`<div class="field"><label for="${id}">${label}</label>${control}</div>`;
@@ -153,10 +153,11 @@ async function shop(){
  ${sel('catfilter','Category',uniq(CAT.products.map(p=>p.category)))}${sel('fsize','Size',uniq(CAT.variants.map(v=>v.size)))}${sel('fcol','Colour',uniq(CAT.variants.map(v=>v.colour)))}
  ${field('fmax','Max price, KZT','<input id="fmax" type="number" min="0" inputmode="numeric" oninput="renderShop()">')}</div>
  <div id="products" class="product-grid"></div></section>
- <aside class="card cart-panel" id="cartpanel"><h2>Cart <span class="tag" id="cartcount"></span></h2><div id="cartlines"></div>
+ <aside class="card cart-panel" id="cartpanel"><h2>Cart <span class="tag" id="cartcount"></span></h2><div id="loyalty" role="status"></div><div id="cartlines"></div>
  <form id="checkoutform" onsubmit="event.preventDefault();checkout()"><h3>Delivery information</h3>
  ${inp('dn','Recipient name',ME.name,'minlength="2" autocomplete="name"')}${inp('dp','Phone',ME.phone,'type="tel" minlength="5" autocomplete="tel"')}${inp('dc','City',ME.city,'minlength="2"')}${inp('da','Street, building, apartment','','minlength="5" autocomplete="street-address"')}
- <div id="carttotal" class="actions"></div></form><div id="checkoutmsg" role="status"></div></aside></div>
+ ${field('cartcode','Promotion code (optional)','<input id="cartcode" maxlength="32" oninput="quoteCart()">')}
+ <div id="carttotal" class="actions" aria-live="polite"></div></form><div id="checkoutmsg" role="status"></div></aside></div>
  <a class="button primary cartjump" id="cartjump" href="#cartpanel">View cart</a>`;
  renderShop();renderCart();
 }
@@ -171,6 +172,7 @@ function renderShop(){
 const chosen=id=>CAT.variants.find(v=>v.product_id===id&&v.size===$('s_'+id).value&&v.colour===$('c_'+id).value);
 function pick(id,want){const c=$('c_'+id),old=want||c.value,a=CAT.variants.filter(v=>v.product_id===id&&v.size===$('s_'+id).value).map(v=>v.colour);c.innerHTML=options(a);if(a.includes(old))c.value=old;const v=chosen(id);$('a_'+id).textContent=v.available>0?`Up to ${v.available} units available at one store`:'Sold out';$('b_'+id).disabled=!(v.available>0)}
 function addCart(pid){
+ if(checkoutBusy)return;
  const selected=chosen(pid),vid=selected.variant_id,q=Math.max(1,Math.min(20,+$('q_'+pid).value||1)),x=CART.find(x=>x.variant_id===vid),current=x?x.quantity:0;
  if(current+q>selected.available){$('checkoutmsg').textContent=`This variant has a maximum of ${selected.available} units available at one store. Reduce the quantity or choose another variant.`;return}
  if(x)x.quantity+=q;else CART.push({variant_id:vid,quantity:q});$('checkoutmsg').textContent='';renderCart()
@@ -180,20 +182,49 @@ function renderCart(){
  const n=CART.reduce((a,x)=>a+x.quantity,0);let total=0;$('cartcount').textContent=n+' items';$('cartjump').textContent=`View cart (${n})`;
  $('checkoutform').classList.toggle('hide',!CART.length);
  $('cartlines').innerHTML=CART.map((x,i)=>{const v=variant(x.variant_id),p=product(v);total+=p.price*x.quantity;return `<div class="cartline"><div><b>${esc(p.name)}</b><div class="muted">${esc(v.size)} / ${esc(v.colour)}</div></div><div><b>${fmt(p.price*x.quantity)} ₸</b><div class="actions"><button class="small" aria-label="Decrease" onclick="changeQty(${i},-1)">−</button><span>${x.quantity}</span><button class="small" aria-label="Increase" onclick="changeQty(${i},1)">+</button><button class="small" onclick="removeCart(${i})">Remove</button></div></div></div>`}).join('')||'Your cart is empty.';
- const off=Math.round(total*ME.discount_pct/100);
- $('carttotal').innerHTML=`${off?`<span>${esc(ME.segment)} discount: −${fmt(off)} ₸</span>`:''}<b>Total: ${fmt(total-off)} ₸</b><button class="primary" type="submit">Place order</button>`;
+ quoteCart();
 }
-function changeQty(i,d){CART[i].quantity=Math.max(1,Math.min(20,CART[i].quantity+d));renderCart()}
-function removeCart(i){CART.splice(i,1);renderCart()}
-async function checkout(){
- const btn=$('carttotal').querySelector('button');btn.disabled=true;
+function showLoyalty(info){
+ const box=$('loyalty');if(!box)return;
+ box.innerHTML=`<p>Your segment: <b>${esc(info.segment)}</b> · ${info.delivered_orders} delivered orders</p>`+
+  (info.promotion?`<div class="msg ok"><strong>VIP Customer Promotion</strong> · ${esc(info.promotion.code)} · ${info.promotion.discount_pct}% OFF automatically</div>`: '');
+}
+function priceMarkup(r){
+ return `<span>Subtotal: ${fmt(r.subtotal)} ₸</span>${r.promotion?`<span>${esc(r.promo_code)} · ${r.discount_pct}% OFF · save ${fmt(r.discount_amount)} ₸</span>`:''}<b>Total: ${fmt(r.total)} ₸</b>`;
+}
+async function quoteCart(){
+ const target=$('carttotal'),request=++cartQuoteRequest;
+ if(!target)return;
+ showLoyalty(ME);
+ if(!CART.length){target.innerHTML='';return}
+ target.textContent='Checking price…';
+ // A request id and captured DOM node prevent stale quotes after editing or navigation.
  try{
-  const r=await api('POST','/orders',{items:CART,customer_name:$('dn').value.trim(),phone:$('dp').value.trim(),city:$('dc').value.trim(),address:$('da').value.trim()});
-  CART=[];renderCart();CAT=await api('GET','/catalog');
+  const r=await api('POST','/checkout/preview',{items:CART,promo_code:$('cartcode').value.trim()});
+  if(request!==cartQuoteRequest||target!==$('carttotal'))return;
+  ME={...ME,segment:r.segment,delivered_orders:r.delivered_orders,promotion:r.promotion,discount_pct:r.discount_pct};
+  showLoyalty(ME);
+  target.innerHTML=priceMarkup(r)+`${checkoutBusy?'<button class="primary" type="submit" disabled>Place order</button>':'<button class="primary" type="submit">Place order</button>'}`;
+ }catch(e){if(request===cartQuoteRequest&&target===$('carttotal')){target.textContent=e.message;if($('loyalty'))$('loyalty').textContent='Verify promotion and cart details.'}}
+}
+function changeQty(i,d){if(checkoutBusy)return;CART[i].quantity=Math.max(1,Math.min(20,CART[i].quantity+d));renderCart()}
+function removeCart(i){if(checkoutBusy)return;CART.splice(i,1);renderCart()}
+async function checkout(){
+ const target=$('carttotal'),btn=target?.querySelector('button');
+ if(checkoutBusy||!btn||btn.disabled)return;
+ checkoutBusy=true;btn.disabled=true;
+ const form=$('checkoutform');
+ const b={items:CART.map(x=>({...x})),customer_name:$('dn').value.trim(),phone:$('dp').value.trim(),city:$('dc').value.trim(),address:$('da').value.trim(),promo_code:$('cartcode').value.trim()};
+ const fields=[...form.querySelectorAll('input')];fields.forEach(x=>x.disabled=true);
+ try{
+  const r=await api('POST','/orders',b);
+  CART=[];sessionStorage.setItem('cart:'+S.username,'[]');CAT=await api('GET','/catalog');
+  if(target!==$('carttotal'))return;
   await myorders();
-  const notice=document.createElement('div');notice.className='msg ok';notice.textContent=`Order #${r.order_id} created and stock reserved at ${r.store} (store${String(r.store_id).padStart(2,'0')}). Complete the simulated payment from My orders before fulfilment.`;
+  const notice=document.createElement('div');notice.className='msg ok';notice.textContent=`Order #${r.order_id} created and stock reserved at ${r.store} (store${String(r.store_id).padStart(2,'0')}). Total ${fmt(r.total)} KZT${r.promo_code?', '+r.promo_code+' saved '+fmt(r.discount_amount)+' KZT':''}. Complete the simulated payment from My orders before fulfilment.`;
   $('main').insertBefore(notice,$('main').firstChild);
- }catch(e){msg('checkoutmsg',e.message,'err');btn.disabled=false}
+ }catch(e){if(target===$('carttotal')){msg('checkoutmsg',e.message,'err');btn.disabled=false}}
+ finally{checkoutBusy=false;fields.forEach(x=>x.disabled=false)}
 }
 async function myorders(){
  stopDashboardLiveRefresh();
@@ -209,7 +240,7 @@ async function myorders(){
       ${lines.map(line=>`<div class="order-line"><p>${esc(line.product)}, ${esc(line.size)} / ${esc(line.colour)} × ${line.quantity}</p>
         ${line.status==='delivered'&&!line.return_reason?`<div class="actions"><select id="customerReturn${line.order_item_id}" aria-label="Return reason"><option value="size">Size issue</option><option value="defect">Defect</option><option value="changed_mind">Changed mind</option><option value="other">Other</option></select><button class="small" onclick="makeCustomerReturn(${line.order_item_id})">Request return</button></div>`:line.return_reason?`<p class="muted">Return recorded: ${esc(line.return_reason)}</p>`:''}
       </div>`).join('')}
-      <p><b>${fmt(o.total)} ₸</b></p>${o.address?`<p class="muted">Deliver to ${esc(o.recipient)}: ${esc(o.delivery_city)}, ${esc(o.address)}</p>`:''}
+      <p>${o.promo_code?`Subtotal ${fmt(o.total+o.discount_amount)} ₸ · ${esc(o.promo_code)} saved ${fmt(o.discount_amount)} ₸<br>`:''}<b>Total ${fmt(o.total)} ₸</b></p>${o.address?`<p class="muted">Deliver to ${esc(o.recipient)}: ${esc(o.delivery_city)}, ${esc(o.address)}</p>`:''}
       ${o.payment_status==='pending'&&o.status!=='cancelled'?`<div class="actions"><select id="pm${o.order_id}" aria-label="Payment method"><option value="card">Test card</option><option value="wallet">Test wallet</option></select><button class="primary" onclick="pay(${o.order_id})">Pay</button></div>`:''}
     </section>`
    }).join('')||'<p>No orders yet. Open Shop to place your first one.</p>');
@@ -218,9 +249,35 @@ async function myorders(){
 async function pay(id){try{await api('POST',`/orders/${id}/pay`,{method:$('pm'+id).value});await myorders()}catch(e){alert(e.message)}}
 async function makeCustomerReturn(id){try{const reason=$('customerReturn'+id).value;await api('POST','/returns',{order_item_id:id,reason});await myorders()}catch(e){alert(e.message)}}
 function statusTag(s){let c=['delivered','paid','received','refunded'].includes(s)?'green':(['cancelled','failed'].includes(s)?'red':(['pending','new','ordered','packed','shipped'].includes(s)?'amber':''));return `<span class="tag ${c}">${esc(s)}</span>`}
-function neworder(){$('main').innerHTML=`<section class="card"><h2>Staff order entry</h2><p class="sub">Create an order for a customer. Inventory is reserved in the store that can fulfil the complete order.</p><div class="grid three"><div class="field"><label>Customer name</label><input id="cn"></div><div class="field"><label>Phone</label><input id="ph"></div><div class="field"><label>City</label><input id="ci" value="Almaty"></div><div class="field"><label>Product</label><select id="pr" onchange="$('va').innerHTML=varOpts(this.value);checkStaffStock()">${prodOpts()}</select></div><div class="field"><label>Size / colour</label><select id="va" onchange="checkStaffStock()">${varOpts(CAT.products[0].product_id)}</select></div><div class="field"><label>Quantity</label><input id="qt" type="number" min="1" max="20" value="1"></div></div><div class="actions"><button class="primary" onclick="placeStaffOrder()">Create order</button></div><div id="staffmsg"></div></section><section class="card"><h2>Availability across stores</h2><div id="staffstock"></div></section>`;checkStaffStock()}
+function neworder(){$('main').innerHTML=`<section class="card"><h2>Staff order entry</h2><p class="sub">Create an order for a customer. Inventory is reserved in the store that can fulfil the complete order.</p><div class="grid three"><div class="field"><label>Customer name</label><input id="cn" oninput="scheduleStaffQuote()"></div><div class="field"><label>Phone</label><input id="ph" oninput="scheduleStaffQuote()"></div><div class="field"><label>City</label><input id="ci" value="Almaty" oninput="scheduleStaffQuote()"></div><div class="field"><label>Product</label><select id="pr" onchange="$('va').innerHTML=varOpts(this.value);checkStaffStock();scheduleStaffQuote()">${prodOpts()}</select></div><div class="field"><label>Size / colour</label><select id="va" onchange="checkStaffStock();scheduleStaffQuote()">${varOpts(CAT.products[0].product_id)}</select></div><div class="field"><label>Quantity</label><input id="qt" type="number" min="1" max="20" value="1" oninput="scheduleStaffQuote()"></div><div class="field"><label for="staffcode">Promotion code (optional)</label><input id="staffcode" maxlength="32" oninput="scheduleStaffQuote()"></div></div><div id="staffquote" role="status" aria-live="polite"></div><div class="actions"><button id="staffSubmit" class="primary" disabled onclick="placeStaffOrder()">Create order</button></div><div id="staffmsg"></div></section><section class="card"><h2>Availability across stores</h2><div id="staffstock"></div></section>`;checkStaffStock();scheduleStaffQuote()}
 async function checkStaffStock(){if(!$('va'))return;try{const r=await api('GET','/stock?variant_id='+$('va').value);$('staffstock').innerHTML=`<div class="scroll"><table><tr><th>Store</th><th>City</th><th>Available</th><th>Status</th></tr>${r.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.city)}</td><td>${x.stock_qty}</td><td>${statusTag(x.state)}</td></tr>`).join('')}</table></div>`}catch(e){msg('staffmsg',e.message,'err')}}
-async function placeStaffOrder(){try{const r=await api('POST','/orders',{customer_name:$('cn').value,phone:$('ph').value,city:$('ci').value,variant_id:+$('va').value,quantity:+$('qt').value});msg('staffmsg',`${r.message} Total ${fmt(r.total)} KZT. ${r.low_stock_alert?'A low-stock warning has been triggered.':''}`,'ok');checkStaffStock()}catch(e){msg('staffmsg',e.message,'err')}}
+let staffQuoteRequest=0,staffTimer;
+const staffBasket=()=>({customer_name:$('cn').value.trim(),phone:$('ph').value.trim(),city:$('ci').value.trim(),variant_id:+$('va').value,quantity:+$('qt').value,promo_code:$('staffcode').value.trim()});
+function scheduleStaffQuote(){
+ clearTimeout(staffTimer);
+ const box=$('staffquote'),btn=$('staffSubmit'),request=++staffQuoteRequest;
+ if(!box||btn.submitting)return;
+ btn.disabled=true;box.textContent='Enter the customer name and phone to check loyalty and price.';
+ if($('cn').value.trim().length<2||$('ph').value.replace(/\D/g,'').length<5)return;
+ box.textContent='Checking price…';
+ staffTimer=setTimeout(async()=>{
+  try{const r=await api('POST','/checkout/preview',staffBasket());
+   if(request!==staffQuoteRequest||box!==$('staffquote'))return;
+   box.innerHTML=`<p>${esc(r.segment)} · ${r.delivered_orders} delivered orders</p><div class="actions">${priceMarkup(r)}</div>`;
+   btn.disabled=false;
+  }catch(e){if(box===$('staffquote')&&request===staffQuoteRequest)box.textContent=e.message}
+ },180);
+}
+async function placeStaffOrder(){
+ const btn=$('staffSubmit');if(!btn||btn.disabled||btn.submitting)return;
+ const b=staffBasket();btn.disabled=btn.submitting=true;
+ const fields=['cn','ph','ci','pr','va','qt','staffcode'].map($);fields.forEach(x=>x.disabled=true);
+ try{const r=await api('POST','/orders',b);if(btn!==$('staffSubmit'))return;
+  msg('staffmsg',`${r.message} ${r.promo_code||'No promotion'} · Discount ${fmt(r.discount_amount)} KZT · Total ${fmt(r.total)} KZT. ${r.low_stock_alert?'A low-stock warning has been triggered.':''}`,'ok');
+  checkStaffStock();
+ }catch(e){if(btn===$('staffSubmit'))msg('staffmsg',e.message,'err')}
+ finally{btn.submitting=false;fields.forEach(x=>x.disabled=false)}
+}
 async function stock(){const p=CAT.products[0];$('main').innerHTML=`<section class="card"><h2>Stock by store, product, size and colour</h2><div class="grid two"><div class="field"><label for="pr">Product</label><select id="pr" onchange="$('va').innerHTML=varOpts(this.value);loadStock()">${prodOpts()}</select></div><div class="field"><label for="va">Size / colour</label><select id="va" onchange="loadStock()">${varOpts(p.product_id)}</select></div></div><div id="stockmsg" role="status" aria-live="polite"></div><div id="stocktable"></div></section>`;loadStock()}
 async function loadStock(){try{
  const r=await api('GET','/stock?variant_id='+$('va').value);
@@ -233,7 +290,7 @@ async function orders(){try{
  $('main').innerHTML=`<section class="card"><h2>Online order management</h2><p class="sub">One row per order; item details are grouped under the order. Only paid orders can move through fulfilment.</p><div class="scroll"><table><tr><th>Order</th><th>Customer</th><th>Items</th><th>Store</th><th>Payment</th><th>Status</th><th>Total</th><th>Timeline</th><th>Action</th></tr>
  ${r.map(o=>`<tr><td>#${o.order_id}<span class="muted">${o.created_at}</span></td><td>${esc(o.customer)}<span class="muted">${esc(o.phone)}</span>${o.address?`<span class="muted">Deliver to ${esc(o.recipient)}, ${esc(o.delivery_phone)}: ${esc(o.delivery_city)}, ${esc(o.address)}</span>`:''}</td>
  <td>${o.items.map(item=>`<div class="order-line">${esc(item.product)} ${esc(item.size)} ${esc(item.colour)} × ${item.quantity}</div>`).join('')}</td>
- <td>${esc(o.store)}</td><td>${statusTag(o.payment_status)}</td><td>${statusTag(o.status)}</td><td>${fmt(o.total)} KZT</td>
+ <td>${esc(o.store)}</td><td>${statusTag(o.payment_status)}</td><td>${statusTag(o.status)}</td><td>${fmt(o.total)} KZT${o.promo_code?`<span class="muted">${esc(o.promo_code)} −${fmt(o.discount_amount)} KZT</span>`:''}</td>
  <td>${o.packed_at?'Packed<br>':''}${o.shipped_at?'Shipped<br>':''}${o.delivered_at?'Delivered':''}</td><td>${orderActions(o)}</td></tr>`).join('')}
  </table></div></section>`
  }catch(e){$('main').innerHTML=`<div class="msg err">${esc(e.message)}</div>`}}
@@ -253,8 +310,45 @@ async function makeReturn(id){try{await api('POST','/returns',{order_item_id:id,
 async function lowstock(){try{const r=await api('GET','/low-stock');$('main').innerHTML=`<section class="card"><h2>Low-stock alerts and reorder suggestions</h2><p class="sub">The reorder quantity is calculated from the current stock and reorder level. Create a purchase order directly from an alert.</p><div id="lowmsg" role="status" aria-live="polite"></div><div class="scroll"><table><tr><th>Store</th><th>Product / variant</th><th>On hand</th><th>Reorder level</th><th>Suggested order</th><th>Supplier</th><th>Lead time</th><th>Action</th></tr>${r.map(x=>`<tr><td>${esc(x.store)}</td><td>${esc(x.product)} · ${esc(x.size)} / ${esc(x.colour)}</td><td class="${x.stock_qty===0?'out':'low'}">${x.stock_qty}</td><td>${x.reorder_level}</td><td><input id="rq${x.store_id}_${x.variant_id}" type="number" min="1" max="1000" value="${x.suggested_reorder_qty}" style="width:75px"></td><td>${esc(x.suggested_supplier||'—')}</td><td>${x.delivery_days?x.delivery_days+' days':'—'}</td><td>${(S.role!=='operator'&&x.supplier_id)?`<button class="small primary" onclick="createPO(${x.supplier_id},${x.variant_id},${x.store_id},'rq${x.store_id}_${x.variant_id}')">Create PO</button>`:'—'}</td></tr>`).join('')}</table></div></section>`}catch(e){$('main').innerHTML=`<div class="msg err">${esc(e.message)}</div>`}}
 async function createPO(supplier,variant,store,input){try{const r=await api('POST','/purchase-orders',{supplier_id:supplier,variant_id:variant,store_id:store,quantity:+$(input).value});msg('lowmsg',`Purchase order #${r.purchase_order_id} created. Expected delivery: ${r.expected_at}. Estimated cost: ${fmt(r.estimated_cost)} KZT.`,'ok')}catch(e){msg('lowmsg',e.message,'err')}}
 async function makeBackup(){try{const r=await api('POST','/backup');msg('backupmsg','Backup saved: '+r.file,'ok')}catch(e){msg('backupmsg',e.message,'err')}}
-async function crm(){try{const d=await api('GET','/crm/segments');$('main').innerHTML=`<section class="card"><h2>CRM · customer segmentation</h2><p class="sub">Segments are calculated from delivered order history. VIP customers automatically receive the active promotion on their next order.</p><div class="kpis"><div class="kpi"><strong>${d.summary.VIP||0}</strong><span>VIP · 3+ delivered orders</span></div><div class="kpi"><strong>${d.summary.Regular||0}</strong><span>Regular · 2 delivered orders</span></div><div class="kpi"><strong>${d.summary.New||0}</strong><span>New · 0–1 delivered orders</span></div><div class="kpi"><strong>${d.promotion.discount_pct}%</strong><span>${esc(d.promotion.code)} · ${esc(d.promotion.segment)} promotion</span></div></div><div id="historybox" aria-live="polite"></div><div class="scroll" style="margin-top:14px"><table><tr><th>Customer</th><th>City</th><th>Delivered orders</th><th>Lifetime value</th><th>Segment</th><th>History</th></tr>${d.customers.map(x=>`<tr><td>${esc(x.name)}<span class="muted">${esc(x.phone)}</span></td><td>${esc(x.city)}</td><td>${x.delivered_orders}</td><td>${fmt(x.lifetime_value)} KZT</td><td>${statusTag(x.segment)}</td><td><button class="small" data-n="${esc(x.name)}" onclick="showCustomerHistory(${x.customer_id},this.dataset.n)">View</button></td></tr>`).join('')}</table></div></section>`}catch(e){$('main').innerHTML=`<div class="msg err">${esc(e.message)}</div>`}}
-async function showCustomerHistory(id,name){try{const r=await api('GET',`/customers/${id}/history`);$('historybox').innerHTML=`<div class="card"><h3>Order history · ${esc(name)}</h3><div class="scroll"><table><tr><th>Order</th><th>Date</th><th>Items</th><th>Status</th><th>Total</th><th>Promotion</th></tr>${r.map(x=>`<tr><td>#${x.order_id}</td><td>${x.created_at}</td><td>${esc(x.items)}</td><td>${statusTag(x.status)}</td><td>${fmt(x.total)} KZT</td><td>${esc(x.promo_code||'—')}</td></tr>`).join('')}</table></div></div>`}catch(e){$('historybox').textContent=e.message}}
+let crmRequest=0, profileRequest=0;
+const crmStat=(n,label)=>`<div class="kpi"><strong>${fmt(n)}</strong><span>${label}</span></div>`;
+async function crm(){
+ $('main').innerHTML=`<section class="card"><div class="section-head"><div><h2>CRM · customer relationships</h2><p class="sub">Delivered order history across all stores and online.</p></div><button class="small" onclick="loadCRM(0)">Refresh</button></div>
+ <div class="kpis" id="crmkpis"></div><p class="footnote">New: 0 · Regular: 1–2 · VIP: 3+ deliveries. Repeat: 2+ deliveries. Valuable: top 10% of positive delivered spending, including ties.</p>
+ <form class="actions" id="crmFilters" onsubmit="event.preventDefault();loadCRM(0)">
+ ${field('crmq','Search name, phone or ID','<input id="crmq" type="search" maxlength="100">')}
+ ${field('crmtier','Segment','<select id="crmtier" onchange="loadCRM(0)"><option value="">All</option><option>New</option><option>Regular</option><option>VIP</option></select>')}
+ <label class="crm-check"><input type="checkbox" id="crmrepeat" onchange="loadCRM(0)"> Repeat only</label>
+ <label class="crm-check"><input type="checkbox" id="crmvaluable" onchange="loadCRM(0)"> Valuable only</label>
+ <button class="primary" type="submit">Search</button><button type="button" onclick="crm()">Clear</button></form>
+ <div id="historybox" aria-live="polite"></div><div id="crmrows" role="status" aria-live="polite"><table><tr><td>Loading customers…</td></tr></table></div></section>`;
+ await loadCRM(0);
+}
+async function loadCRM(offset){
+ const box=$('crmrows'),req=++crmRequest;
+ if(!box)return;
+ const params=new URLSearchParams({q:$('crmq').value,segment:$('crmtier').value,repeat_only:$('crmrepeat').checked,valuable_only:$('crmvaluable').checked,offset,limit:20});
+ if(!params.get('segment'))params.delete('segment');
+ box.textContent='Loading customers…';
+ try{const d=await api('GET','/crm/segments?'+params);
+  if(box!==$('crmrows')||req!==crmRequest)return;
+  $('crmkpis').innerHTML=crmStat(d.total,'All customers')+crmStat(d.summary.New,'New')+crmStat(d.summary.Regular,'Regular')+crmStat(d.summary.VIP,'VIP')+crmStat(d.repeat,'Repeat buyers')+crmStat(d.valuable,'Valuable buyers');
+  box.innerHTML=d.matches?`<div class="scroll"><table><tr><th>Customer</th><th>City</th><th>Segment</th><th>Delivered</th><th>Last 365 days</th><th>Last purchase</th><th>Spend (KZT)</th><th>Offer</th><th>Profile</th></tr>${d.customers.map(x=>`<tr><td>${esc(x.name)} (#${x.customer_id})</td><td>${esc(x.city)}</td><td>${esc(x.segment)}</td><td>${x.delivered_orders} ${x.repeat?'<span class="tag green">Repeat</span>':''}</td><td>${x.orders_365d}</td><td>${esc(x.last_purchase?.slice(0,10)||'—')}</td><td>${fmt(x.lifetime_value)} ${x.valuable?'<span class="tag amber">Valuable</span>':''}</td><td>${esc(x.promotion?.code||'—')}</td><td><button class="small" onclick="showCustomerHistory(${x.customer_id})">View profile</button></td></tr>`).join('')}</table></div>
+   <div class="actions"><button class="small" ${d.offset?'':'disabled'} onclick="loadCRM(${Math.max(0,d.offset-d.customer_list_limit)})">Previous</button> ${d.offset+1}–${d.offset+d.customers.length} of ${fmt(d.matches)} <button class="small" ${d.offset+d.customer_list_limit>=d.matches?'disabled':''} onclick="loadCRM(${d.offset+d.customer_list_limit})">Next</button></div>`:'No matching customers.';
+ }catch(e){if(box===$('crmrows'))box.textContent=e.message}
+}
+async function showCustomerHistory(id){
+ const box=$('historybox'),req=++profileRequest;if(!box)return;
+ try{const p=await api('GET',`/crm/customers/${id}`);
+ if(box!==$('historybox')||req!==profileRequest)return;
+ box.innerHTML=`<section class="card"><div class="section-head"><div><h3>${esc(p.name)} (#${id}) · ${esc(p.segment)}</h3><p>${esc(p.phone)} · ${esc(p.city)} · Registered ${esc(p.created_at?.slice(0,10))}</p></div><button class="small" onclick="showCustomerHistory(${id})">Refresh profile</button><button class="small" onclick="this.closest('section').remove()">Close profile</button></div>
+ <div class="kpis">${crmStat(p.lifetime_value,'Delivered spending (KZT)')+crmStat(p.delivered_orders,'Delivered orders')+crmStat(p.orders_365d,'Deliveries in last 365 days')}</div>
+ <p>Last purchase: ${esc(p.last_purchase?.slice(0,10)||'—')} · ${p.repeat?'Repeat buyer':'Not a repeat buyer'} · ${p.valuable?'Valuable buyer':'Outside top-spending group'}</p>
+ ${p.promotion?`<div class="msg ok">VIP Customer Promotion · ${esc(p.promotion.code)} · ${p.promotion.discount_pct}% OFF</div>`:''}
+ <h3>Order history (${p.orders.length})</h3><p class="footnote">Delivered totals include discounts; returns record reasons but no refund amounts. Cancelled orders do not count toward CRM metrics.</p>
+ ${p.orders.length?`<div class="scroll"><table><tr><th>Order / Date</th><th>Status / payment</th><th>Channel / store</th><th>Items</th><th>Subtotal</th><th>Code</th><th>Discount</th><th>Total KZT</th></tr>${p.orders.map(x=>`<tr><td>#${x.order_id}<br>${esc(x.created_at)}</td><td>${statusTag(x.status)} ${statusTag(x.payment_status)}</td><td>${esc(x.channel)}<br>${esc(x.store)}</td><td>${esc(x.items)}</td><td>${fmt(x.subtotal)}</td><td>${esc(x.promo_code||'—')}</td><td>${fmt(x.discount_amount)}</td><td>${fmt(x.total)}</td></tr>`).join('')}</table></div>`:'<p>No orders yet.</p>'}</section>`;
+ }catch(e){if(box===$('historybox'))box.textContent=e.message}
+}
 async function suppliers(){try{const r=await api('GET','/suppliers');$('main').innerHTML=`<section class="card"><h2>Supplier directory</h2><p class="sub">Supplier lead times are used to estimate purchase-order delivery dates. Contact details are demo placeholders.</p><div class="scroll"><table><tr><th>Supplier</th><th>City</th><th>Delivery lead time</th><th>Products supplied</th><th>Contact (demo)</th></tr>${r.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.city)}</td><td>${x.delivery_days} days</td><td>${x.product_count}</td><td>${esc(x.contact)}</td></tr>`).join('')}</table></div></section>`}catch(e){$('main').innerHTML=`<div class="msg err">${esc(e.message)}</div>`}}
 async function purchasing(){try{const r=await api('GET','/purchase-orders');$('main').innerHTML=`<section class="card"><h2>Purchase orders and goods receipt</h2><p class="sub">Receiving an order increases the selected store's inventory automatically.</p><div class="scroll"><table><tr><th>PO</th><th>Supplier</th><th>Store</th><th>Lines</th><th>Total qty</th><th>Estimated cost</th><th>Expected</th><th>Status</th><th>Action</th></tr>${r.map(x=>`<tr><td>#${x.purchase_order_id}</td><td>${esc(x.supplier)}</td><td>${esc(x.store)}</td><td>${x.items.map(it=>`${esc(it.product)} ${esc(it.size)} / ${esc(it.colour)} × ${it.quantity}`).join('<br>')}</td><td>${x.total_quantity}</td><td>${fmt(x.total_cost)} KZT</td><td>${x.expected_at}</td><td>${statusTag(x.status)}</td><td>${x.status==='ordered'?`<button class="small primary" onclick="receivePO(${x.purchase_order_id})">Receive goods</button>`:'—'}</td></tr>`).join('')}</table></div>${r.length?'':'<p class="muted">No purchase orders yet. Use Low stock → Create PO to start replenishment.</p>'}</section>`}catch(e){$('main').innerHTML=`<div class="msg err">${esc(e.message)}</div>`}}
 async function receivePO(id){try{await api('PATCH',`/purchase-orders/${id}/receive`,{});purchasing()}catch(e){alert(e.message)}}

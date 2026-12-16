@@ -262,9 +262,13 @@ def total_forecast(rows: list) -> list:
     return out
 
 
-def run(con_or_path=None, as_of: date | None = None) -> dict:
-    """Full pipeline: data -> back-test -> next-4-week forecast. Used by the API and the CLI."""
-    wk, info = load_weekly_demand(con_or_path, as_of)
+def run(con_or_path=None, as_of: date | None = None, prepared=None) -> dict:
+    """Full pipeline: data -> back-test -> next-4-week forecast. Used by the API and the CLI.
+
+    ``prepared`` may be the (weekly, info) pair from load_weekly_demand, so a caller can close
+    its database connection before the slower training step.
+    """
+    wk, info = prepared if prepared is not None else load_weekly_demand(con_or_path, as_of)
     if len(wk) < MIN_WEEKS:
         raise ValueError(f"At least {MIN_WEEKS} complete weeks of demand history are required (found {len(wk)}).")
     bt, by_h = backtest(wk)
