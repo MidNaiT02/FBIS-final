@@ -85,6 +85,14 @@ for di, d in enumerate(days):
             orders.append((oid, cust, "store", int(sid), "delivered", t, t, t, total))
         oid+=1
 orders = pd.DataFrame(orders, columns=["order_id","customer_id","channel","store_id","status","created_at","shipped_at","delivered_at","total"])
+# Keep customer registration at or before the customer's first synthetic order.
+# This preserves realistic referential chronology when the data generator is rerun.
+first_order = orders.groupby("customer_id")["created_at"].min()
+customers = customers.set_index("customer_id")
+customers.loc[first_order.index, "created_at"] = pd.concat(
+    [customers.loc[first_order.index, "created_at"], first_order], axis=1
+).min(axis=1)
+customers = customers.reset_index()
 # Historical synthetic rows do not include the packing event timestamp; keep it NULL.
 # New prototype orders populate packed_at when staff advances the order status.
 orders.insert(6, "packed_at", None)

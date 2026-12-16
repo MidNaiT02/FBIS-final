@@ -22,7 +22,10 @@ from pydantic import BaseModel, Field
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 DB = os.environ.get("QR_DB", os.path.join(BASE, "data", "qazaq_republic.db"))
-P0, P1 = os.environ.get("QR_P0", "2025-12-01"), os.environ.get("QR_P1", "2026-12-01")
+# Keep a reproducible historical start while extending the reporting end through today.
+# QR_P0 / QR_P1 can override the default reporting window for a fixed assessment period.
+P0 = os.environ.get("QR_P0", "2025-12-01")
+P1 = os.environ.get("QR_P1", (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%d"))
 app = FastAPI(title="Qazaq Republic Information System", version="2.1")
 
 USERS = {
@@ -236,6 +239,32 @@ def migrate():
                 for sid in range(1, 13):
                     c.execute("INSERT OR IGNORE INTO Inventory(store_id,variant_id,stock_qty,reorder_level) VALUES(?,?,?,3)", (sid, vid, 5 + ((pid + sid) % 5)))
     _seed_suppliers(c)
+    # Catch inventory rows added by this migration after the original ledger snapshot.
+    c.execute("""INSERT INTO InventoryMovements(
+        store_id,variant_id,movement_type,quantity_delta,stock_before,stock_after,
+        reference_type,reference_id,created_at,created_by)
+        SELECT i.store_id,i.variant_id,'opening_balance',i.stock_qty,0,i.stock_qty,
+               'opening_stock_snapshot',NULL,'2000-01-01 00:00:00','system'
+        FROM Inventory i WHERE NOT EXISTS (
+            SELECT 1 FROM InventoryMovements m
+            WHERE m.store_id=i.store_id AND m.variant_id=i.variant_id)""")
+    # Normalize legacy spelling so historical and new returns share one category.
+    c.execute("UPDATE Returns SET reason='changed_mind' WHERE lower(trim(reason))='changed mind'")
+    # Synthetic historical orders must not predate customer registration.
+    c.execute("""UPDATE Customers SET created_at=(
+        SELECT MIN(o.created_at) FROM Orders o WHERE o.customer_id=Customers.customer_id)
+        WHERE EXISTS (SELECT 1 FROM Orders o WHERE o.customer_id=Customers.customer_id)
+          AND datetime(created_at)>datetime((SELECT MIN(o.created_at) FROM Orders o WHERE o.customer_id=Customers.customer_id))""")
+    # Cancelled historical orders are not paid sales; backfill the payment ledger consistently.
+    c.execute("UPDATE Orders SET payment_status='refunded' WHERE status='cancelled' AND payment_status='paid'")
+    c.execute("""UPDATE Payments SET
+        status=(SELECT o.payment_status FROM Orders o WHERE o.order_id=Payments.order_id),
+        amount=(SELECT o.total FROM Orders o WHERE o.order_id=Payments.order_id)
+        WHERE order_id IN (SELECT order_id FROM Orders WHERE payment_status IN ('paid','refunded'))""")
+    c.execute("""INSERT OR IGNORE INTO Payments(order_id,method,status,amount,paid_at)
+        SELECT order_id,COALESCE(payment_method,'historical_import'),payment_status,total,
+               CASE WHEN payment_status='paid' THEN created_at ELSE NULL END
+        FROM Orders WHERE payment_status IN ('paid','refunded')""")
     # A sample customer account is convenient for a repeatable demonstration.
     customer = c.execute("SELECT customer_id FROM Customers ORDER BY customer_id LIMIT 1").fetchone()
     if customer:
@@ -443,7 +472,7 @@ def create_order(b: NewOrder, u=Depends(auth)):
                 candidates.append((total_stock, store, stock_rows))
         if not candidates:
             raise HTTPException(409, "No single store has enough stock for the complete cart")
-        _, best, stock_rows = max(candidates, key=lambda x: (x[0], -x[1]["store_id"]))
+        _, best, stock_rows = max(candidates, key=lambda x: (x[1]["city"].casefold() == city.casefold(), x[0], -x[1]["store_id"]))
         subtotal = sum(details[vid]["price"] * qty for vid, qty in quantities.items())
         segment, delivered_count = customer_segment(c, cid)
         promo = c.execute("SELECT code,discount_pct FROM Promotions WHERE segment=? AND active=1 ORDER BY discount_pct DESC LIMIT 1", (segment,)).fetchone()
@@ -501,10 +530,18 @@ def orders(status: Optional[str] = None, u=Depends(auth)):
         q += " AND o.store_id=?"; args.append(u["store_id"])
     if status:
         q += " AND o.status=?"; args.append(status)
-    q += " ORDER BY o.order_id DESC LIMIT 100"
-    rows = [dict(r) for r in c.execute(q, args)]
+    q += " ORDER BY o.order_id DESC,oi.order_item_id"
+    grouped = {}
+    for raw in c.execute(q, args):
+        row = dict(raw)
+        item = {key: row[key] for key in ("order_item_id", "product", "size", "colour", "quantity", "return_reason")}
+        order = grouped.setdefault(row["order_id"], {
+            key: value for key, value in row.items()
+            if key not in {"order_item_id", "product", "size", "colour", "quantity", "return_reason"}
+        })
+        order.setdefault("items", []).append(item)
     c.close()
-    return rows
+    return list(grouped.values())
 
 
 @app.get("/api/my/orders")
@@ -512,12 +549,13 @@ def my_orders(u=Depends(auth)):
     need(u, "customer")
     c = db()
     rows = [dict(r) for r in c.execute("""SELECT o.order_id,o.status,o.payment_status,o.payment_method,o.created_at,o.packed_at,o.shipped_at,o.delivered_at,
-        o.total,o.discount_amount,o.promo_code,s.name AS store,s.city AS store_city,d.address,d.city AS delivery_city,d.recipient,
+        o.total,o.discount_amount,o.promo_code,o.channel,s.store_id AS store_id,s.name AS store,s.city AS store_city,d.address,d.city AS delivery_city,d.recipient,
+        oi.order_item_id,(SELECT reason FROM Returns r WHERE r.order_item_id=oi.order_item_id) AS return_reason,
         p.name AS product,v.size,v.colour,oi.quantity
         FROM Orders o JOIN Stores s ON s.store_id=o.store_id JOIN OrderItems oi ON oi.order_id=o.order_id
         JOIN ProductVariants v ON v.variant_id=oi.variant_id JOIN Products p ON p.product_id=v.product_id
         LEFT JOIN DeliveryDetails d ON d.order_id=o.order_id
-        WHERE o.customer_id=? AND o.channel='online' ORDER BY o.order_id DESC LIMIT 50""", (u["customer_id"],))]
+        WHERE o.customer_id=? ORDER BY o.order_id DESC,oi.order_item_id LIMIT 200""", (u["customer_id"],))]
     c.close()
     return rows
 
@@ -557,7 +595,7 @@ class Status(BaseModel):
 
 @app.patch("/api/orders/{oid}/status")
 def set_status(oid: int, b: Status, u=Depends(auth)):
-    need(u, "store", "manager", "operator")
+    need(u, "store", "manager")
     c = db()
     try:
         c.execute("BEGIN IMMEDIATE")
@@ -581,7 +619,12 @@ def set_status(oid: int, b: Status, u=Depends(auth)):
                 record_stock_movement(c, store_id=o["store_id"], variant_id=it["variant_id"],
                     movement_type="order_cancellation", quantity_delta=it["quantity"], stock_before=before,
                     stock_after=after, reference_type="order", reference_id=oid, user=u["username"])
-            c.execute("UPDATE Orders SET status='cancelled',payment_status=CASE WHEN payment_status='paid' THEN payment_status ELSE 'cancelled' END WHERE order_id=?", (oid,))
+            if o["payment_status"] == "paid":
+                c.execute("UPDATE Payments SET status='refunded' WHERE order_id=?", (oid,))
+                c.execute("UPDATE Orders SET status='cancelled',payment_status='refunded' WHERE order_id=?", (oid,))
+                audit(c, u["username"], "payment_refunded", f"order {oid}; simulated refund recorded")
+            else:
+                c.execute("UPDATE Orders SET status='cancelled',payment_status='cancelled' WHERE order_id=?", (oid,))
         else:
             if NEXT.get(o["status"]) != b.status:
                 raise HTTPException(409, f"Order is '{o['status']}'; next step is '{NEXT.get(o['status'])}'")
@@ -655,17 +698,25 @@ def low_stock(u=Depends(auth)):
     need(u, "store", "manager", "operator")
     c = db()
     q = """SELECT s.name AS store,s.city,p.name AS product,p.product_id,v.size,v.colour,i.variant_id,i.store_id,
-        i.stock_qty,i.reorder_level,sp.supplier_id,sup.name AS suggested_supplier,sup.delivery_days,
+        i.stock_qty,i.reorder_level,
+        (SELECT sp.supplier_id FROM SupplierProducts sp JOIN Suppliers su ON su.supplier_id=sp.supplier_id
+         WHERE sp.product_id=p.product_id AND su.active=1
+         ORDER BY su.delivery_days,sp.unit_cost,su.supplier_id LIMIT 1) AS supplier_id,
+        (SELECT su.name FROM SupplierProducts sp JOIN Suppliers su ON su.supplier_id=sp.supplier_id
+         WHERE sp.product_id=p.product_id AND su.active=1
+         ORDER BY su.delivery_days,sp.unit_cost,su.supplier_id LIMIT 1) AS suggested_supplier,
+        (SELECT su.delivery_days FROM SupplierProducts sp JOIN Suppliers su ON su.supplier_id=sp.supplier_id
+         WHERE sp.product_id=p.product_id AND su.active=1
+         ORDER BY su.delivery_days,sp.unit_cost,su.supplier_id LIMIT 1) AS delivery_days,
         MAX(i.reorder_level*2-i.stock_qty,i.reorder_level) AS suggested_reorder_qty
-        FROM Inventory i JOIN Stores s ON s.store_id=i.store_id JOIN ProductVariants v ON v.variant_id=i.variant_id
+        FROM Inventory i JOIN Stores s ON s.store_id=i.store_id
+        JOIN ProductVariants v ON v.variant_id=i.variant_id
         JOIN Products p ON p.product_id=v.product_id
-        LEFT JOIN SupplierProducts sp ON sp.product_id=p.product_id
-        LEFT JOIN Suppliers sup ON sup.supplier_id=sp.supplier_id
         WHERE i.stock_qty<=i.reorder_level"""
     args = []
     if u["role"] == "store":
         q += " AND i.store_id=?"; args.append(u["store_id"])
-    q += " GROUP BY i.store_id,i.variant_id ORDER BY i.stock_qty,sup.delivery_days LIMIT 150"
+    q += " ORDER BY i.stock_qty,s.name,p.name,v.size,v.colour"
     rows = [dict(r) for r in c.execute(q, args)]
     c.close()
     return rows
@@ -834,9 +885,20 @@ def list_purchase_orders(u=Depends(auth)):
     args = []
     if u["role"] == "store":
         q += " WHERE po.store_id=?"; args.append(u["store_id"])
-    rows = [dict(r) for r in c.execute(q + " ORDER BY po.purchase_order_id DESC LIMIT 100", args)]
+    q += " ORDER BY po.purchase_order_id DESC,poi.purchase_item_id"
+    grouped = {}
+    for raw in c.execute(q, args):
+        row = dict(raw)
+        item = {key: row[key] for key in ("product", "size", "colour", "quantity", "unit_cost", "line_total")}
+        po = grouped.setdefault(row["purchase_order_id"], {
+            key: value for key, value in row.items()
+            if key not in {"product", "size", "colour", "quantity", "unit_cost", "line_total"}
+        })
+        po.setdefault("items", []).append(item)
+        po["total_quantity"] = po.get("total_quantity", 0) + item["quantity"]
+        po["total_cost"] = po.get("total_cost", 0) + item["line_total"]
     c.close()
-    return rows
+    return list(grouped.values())
 
 
 @app.patch("/api/purchase-orders/{poid}/receive")
@@ -876,15 +938,26 @@ def receive_purchase_order(poid: int, u=Depends(auth)):
 def crm_segments(u=Depends(auth)):
     need(u, "manager", "operator")
     c = db()
+    # Segment totals are calculated across all customers before limiting the visible list.
+    segment_rows = c.execute("""WITH customer_orders AS (
+        SELECT cu.customer_id,COUNT(DISTINCT CASE WHEN o.status='delivered' THEN o.order_id END) AS delivered_orders
+        FROM Customers cu LEFT JOIN Orders o ON o.customer_id=cu.customer_id
+        GROUP BY cu.customer_id
+    )
+    SELECT CASE WHEN delivered_orders>=3 THEN 'VIP'
+                WHEN delivered_orders>=2 THEN 'Regular' ELSE 'New' END AS segment,
+           COUNT(*) AS customer_count
+    FROM customer_orders GROUP BY segment""").fetchall()
+    summary = {segment: 0 for segment in ("VIP", "Regular", "New")}
+    summary.update({r["segment"]: r["customer_count"] for r in segment_rows})
     rows = [dict(r) for r in c.execute("""SELECT cu.customer_id,cu.name,cu.phone,cu.city,COUNT(DISTINCT CASE WHEN o.status='delivered' THEN o.order_id END) AS delivered_orders,
         COALESCE(SUM(CASE WHEN o.status='delivered' THEN o.total ELSE 0 END),0) AS lifetime_value,
         CASE WHEN COUNT(DISTINCT CASE WHEN o.status='delivered' THEN o.order_id END)>=3 THEN 'VIP'
              WHEN COUNT(DISTINCT CASE WHEN o.status='delivered' THEN o.order_id END)>=2 THEN 'Regular' ELSE 'New' END AS segment
-        FROM Customers cu LEFT JOIN Orders o ON o.customer_id=cu.customer_id GROUP BY cu.customer_id ORDER BY lifetime_value DESC LIMIT 100""")]
-    summary = {s: sum(1 for r in rows if r["segment"] == s) for s in ("VIP", "Regular", "New")}
+        FROM Customers cu LEFT JOIN Orders o ON o.customer_id=cu.customer_id GROUP BY cu.customer_id ORDER BY lifetime_value DESC,cu.customer_id LIMIT 100""")]
     promo = dict(c.execute("SELECT code,segment,discount_pct FROM Promotions WHERE active=1 ORDER BY discount_pct DESC LIMIT 1").fetchone())
     c.close()
-    return dict(summary=summary, promotion=promo, customers=rows)
+    return dict(summary=summary, promotion=promo, customers=rows, customer_list_limit=100)
 
 
 @app.get("/api/customers/{customer_id}/history")
@@ -907,49 +980,99 @@ def customer_history(customer_id: int, u=Depends(auth)):
 
 @app.get("/api/ai/forecast")
 def ai_forecast(u=Depends(auth)):
-    """A working weekly demand model: Ridge regression on lag, rolling-mean and seasonal features."""
+    """Build category demand from current delivered order lines in the shared SQLite database."""
     need(u, "manager", "operator")
     try:
-        import csv
         import numpy as np
         from sklearn.linear_model import Ridge
-        path = os.path.join(BASE, "data", "weekly_units_by_category.csv")
-        if not os.path.exists(path):
-            raise HTTPException(503, "Forecast history is missing. Run python forecast.py first.")
-        with open(path, newline="", encoding="utf-8") as f:
-            reader = csv.DictReader(f)
-            rows = list(reader)
-        if len(rows) < 60:
-            raise HTTPException(503, "At least 60 weeks of demand history are required")
-        categories = [x for x in rows[0] if x != "week"]
-        series = {cat: [float(row[cat] or 0) for row in rows] for cat in categories}
-        n = len(rows)
-        future = []
-        for cat in categories:
-            values = series[cat]
-            mean_scale = max(float(np.mean(values[:max(1, n-8)])), 1.0)
-            x_train, y_train = [], []
-            for t in range(52, n):
-                week_no = (t % 52) + 1
-                features = [values[t-1]/mean_scale, values[t-2]/mean_scale,
-                            float(np.mean(values[t-4:t]))/mean_scale, values[t-52]/mean_scale,
-                            float(np.sin(2*np.pi*week_no/52)), float(np.cos(2*np.pi*week_no/52))]
-                x_train.append(features); y_train.append(values[t]/mean_scale)
-            model = Ridge(alpha=1.0).fit(np.asarray(x_train), np.asarray(y_train))
-            history = values[:]
-            for h in range(1, 5):
-                t = n + h - 1
-                week_no = (t % 52) + 1
-                features = np.asarray([[history[-1]/mean_scale, history[-2]/mean_scale,
-                    float(np.mean(history[-4:]))/mean_scale, history[-52]/mean_scale,
-                    float(np.sin(2*np.pi*week_no/52)), float(np.cos(2*np.pi*week_no/52))]])
-                prediction = max(0, int(round(float(model.predict(features)[0] * mean_scale))))
-                history.append(float(prediction))
-                future.append(dict(category=cat, horizon_week=h, forecast_units=prediction))
-        metadata_path = os.path.join(BASE, "data", "forecast.json")
-        metrics = json.load(open(metadata_path, encoding="utf-8")) if os.path.exists(metadata_path) else {}
-        return dict(model="Ridge regression", training_weeks=n, horizon_weeks=4, metrics=metrics, forecast=future,
-                    note="Forecast is an estimate from historical simulated order data, not a guaranteed sales target.")
+        from datetime import date
+
+        c = db()
+        demand_rows = c.execute("""SELECT date(o.created_at,'weekday 0','-6 days') AS week_start,
+            p.category,SUM(oi.quantity) AS units
+            FROM Orders o JOIN OrderItems oi ON oi.order_id=o.order_id
+            JOIN ProductVariants v ON v.variant_id=oi.variant_id
+            JOIN Products p ON p.product_id=v.product_id
+            WHERE o.status='delivered'
+            GROUP BY week_start,p.category ORDER BY week_start""").fetchall()
+        categories = [r["category"] for r in c.execute("SELECT DISTINCT category FROM Products ORDER BY category")]
+        c.close()
+        if not demand_rows:
+            raise HTTPException(503, "No delivered order history is available for forecasting")
+        first = date.fromisoformat(demand_rows[0]["week_start"])
+        last = date.fromisoformat(demand_rows[-1]["week_start"])
+        weeks, cursor = [], first
+        while cursor <= last:
+            weeks.append(cursor.isoformat())
+            cursor += timedelta(days=7)
+        if len(weeks) < 70:
+            raise HTTPException(503, f"At least 70 complete weeks are required; found {len(weeks)}")
+        by_week = {week: {category: 0.0 for category in categories} for week in weeks}
+        for row in demand_rows:
+            if row["week_start"] in by_week and row["category"] in by_week[row["week_start"]]:
+                by_week[row["week_start"]][row["category"]] = float(row["units"])
+        n = len(weeks)
+
+        def feature(values, origin, horizon, scale):
+            target = origin + horizon
+            seasonal_index = target - 52
+            week_no = (target % 52) + 1
+            return [
+                values[origin] / scale,
+                values[origin - 1] / scale,
+                float(np.mean(values[origin - 3:origin + 1])) / scale,
+                values[seasonal_index] / scale,
+                float(np.sin(2 * np.pi * week_no / 52)),
+                float(np.cos(2 * np.pi * week_no / 52)),
+            ]
+
+        forecasts, model_errors, baseline_errors = [], [], []
+        for category in categories:
+            values = [by_week[w][category] for w in weeks]
+            scale = max(float(np.mean(values[:max(1, n - 8)])), 1.0)
+            # Validate a direct four-week forecast against the same eight final weeks.
+            h = 4
+            train_origins = list(range(52, n - 8 - h))
+            test_origins = list(range(n - 8 - h, n - h))
+            if not train_origins or not test_origins:
+                raise HTTPException(503, f"Insufficient training history for {category}")
+            x_train = np.asarray([feature(values, origin, h, scale) for origin in train_origins])
+            y_train = np.asarray([values[origin + h] / scale for origin in train_origins])
+            validation_model = Ridge(alpha=1.0).fit(x_train, y_train)
+            for origin in test_origins:
+                predicted = max(0.0, float(validation_model.predict(
+                    np.asarray([feature(values, origin, h, scale)]))[0] * scale))
+                actual = values[origin + h]
+                seasonal_baseline = values[origin + h - 52]
+                model_errors.append(abs(actual - predicted))
+                baseline_errors.append(abs(actual - seasonal_baseline))
+
+            # Build one direct model per displayed horizon, using current DB history.
+            for horizon in range(1, 5):
+                origins = list(range(52, n - horizon))
+                x_all = np.asarray([feature(values, origin, horizon, scale) for origin in origins])
+                y_all = np.asarray([values[origin + horizon] / scale for origin in origins])
+                direct_model = Ridge(alpha=1.0).fit(x_all, y_all)
+                prediction = max(0, int(round(float(direct_model.predict(
+                    np.asarray([feature(values, n - 1, horizon, scale)]))[0] * scale))))
+                forecasts.append(dict(category=category, horizon_week=horizon, forecast_units=prediction))
+
+        mae_model = round(float(np.mean(model_errors)), 2) if model_errors else None
+        mae_naive = round(float(np.mean(baseline_errors)), 2) if baseline_errors else None
+        improvement = round(100 * (mae_naive - mae_model) / mae_naive, 1) if mae_naive else None
+        return dict(
+            model="Ridge regression (direct 1–4 week horizons)",
+            training_weeks=n - 8,
+            history_weeks=n,
+            history_through=weeks[-1],
+            history_source="SQLite Orders + OrderItems",
+            horizon_weeks=4,
+            metrics=dict(horizon_weeks=4, test_weeks=8, mae_model=mae_model,
+                         mae_naive=mae_naive, improvement=improvement,
+                         baseline="seasonal naive (same week last year)"),
+            forecast=forecasts,
+            note="Forecasts are recalculated from delivered order lines in the shared database, including newly delivered orders. Validation compares the four-week model with a seasonal-naive baseline on the final eight observed weeks. It is an estimate, not a guaranteed sales target.",
+        )
     except HTTPException:
         raise
     except Exception as exc:
