@@ -32,7 +32,7 @@ jobs:
           from pathlib import Path
           import re
           html = Path("static/index.html").read_text(encoding="utf-8")
-          scripts = re.findall(r"<script(?:\\s[^>]*)?>([\\s\\S]*?)</script>", html, re.I)
+          scripts = re.findall(r"<script(?:\s[^>]*)?>([\s\S]*?)</script>", html, re.I)
           app_script = next((script for script in scripts if "function startApp" in script), None)
           if app_script is None:
               raise SystemExit("Application script was not found")
