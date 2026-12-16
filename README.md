@@ -76,7 +76,7 @@ python business_case.py
 python forecast.py
 ```
 
-`test_app.py` runs integration checks against a temporary database copy. It covers role permissions, order and payment flow, CRM promotion, suppliers, purchase-order receipt, inventory movement ledger, live ERP sales totals, AI output, KPIs, audit and backup. `validate_database.py` checks table row minimums, SQLite integrity, foreign keys, order totals and stock-ledger reconciliation.
+`test_app.py` runs integration checks against a temporary database copy. It covers role permissions, multi-item order aggregation, deferred payment/refund states, CRM segment totals, supplier choice, purchase-order receipt, inventory movement ledger, live ERP sales totals, SQLite-backed AI output, KPIs, audit and backup. The frontend acceptance suite checks responsive layout, accessibility hooks and key UI flows. `validate_database.py` checks table row minimums, SQLite integrity, foreign keys, order totals and stock-ledger reconciliation.
 
 For the database model, entity definitions, keys, relationships, indexes and ERP integrity rules, see [DATABASE_DESIGN.md](DATABASE_DESIGN.md). The live endpoints are `GET /api/erp/summary` and `GET /api/inventory/movements`. `data/erp_queries.sql` contains reusable SQL for row counts, stock totals, sales totals and ledger checks. Abilkaiyr's presentation notes are in `ABILKAIYR_DEFENSE_NOTES.md`.
 
@@ -93,7 +93,7 @@ To rebuild the generated historical data from scratch, run `python data.py` from
 - Low-stock warnings are in-app; push, SMS and email notifications are not connected.
 - Backups are manager-triggered/manual. A daily schedule requires an external scheduler and is not configured.
 - Courier, payment-provider, messaging and external marketplace integrations are not implemented.
-- Passwords for customer accounts use PBKDF2 hashing, but staff demo accounts remain hard-coded for classroom use. Replace demo credentials, add robust session expiry/CSRF protection, HTTPS, rate limits, secret management and deployment monitoring before production use.
+- Passwords for customer accounts use PBKDF2 hashing, but staff demo accounts remain hard-coded for classroom use. Staff demo credentials are stored in the application configuration and the in-memory session store resets on process restart. Before production use, move staff credentials to a hashed account store, persist/revoke sessions safely, add CSRF protection, HTTPS, distributed rate limiting, secret management and deployment monitoring.
 
 ## 6. Submission files
 
@@ -112,4 +112,4 @@ To rebuild the generated historical data from scratch, run `python data.py` from
 - `process_diagrams.py` — draws the AS-IS, TO-BE and supply-chain figures.
 - `figures/` — architecture, updated ERD, BPMN, dashboard, SQL and forecast figures.
 
-The exam brief says teams of 3–4. The five-person split should be submitted only with explicit instructor approval.
+The project contribution split documents five team members and their feature ownership.
