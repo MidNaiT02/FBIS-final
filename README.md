@@ -99,7 +99,7 @@ To rebuild the generated historical data from scratch, run `python data.py` from
 
 ## 6. Submission files
 
-- `EXAM_PRESENTATION.pptx` — three-slide company, competitor and 12-month rollout presentation.
+- `EXAM_PRESENTATION.pptx` — five-slide presentation: company, competitors, BI dashboard (four KPIs), AI demand forecast and 12-month rollout. Rebuild with `python build_presentation.py` after `python analysis.py` and `python forecast.py`; slides 3–4 read their numbers from `data/bi_analysis.json` and `data/forecast*.json`.
 - `TEAM_CONTRIBUTIONS.md` — one-page contribution allocation for five members.
 - `DEMO_RUNBOOK.md` — 10-minute demo route.
 - `BUSINESS_CASE_SUMMARY.md` — illustrative financial case and assumptions.

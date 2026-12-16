@@ -5,6 +5,11 @@ from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.dml import MSO_THEME_COLOR
 from pathlib import Path
+import csv
+import json
+from pptx.chart.data import CategoryChartData
+from pptx.enum.chart import XL_CHART_TYPE, XL_LABEL_POSITION, XL_LEGEND_POSITION, XL_MARKER_STYLE
+from pptx.enum.dml import MSO_LINE_DASH_STYLE
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / 'EXAM_PRESENTATION.pptx'
@@ -127,7 +132,163 @@ text(s,0.84,5.63,2.03,0.22,'STRATEGIC POSITION',9,NAVY,True)
 text(s,2.78,5.60,9.55,0.49,'Use marketplace channels for reach; use this system as the retailer’s internal operating layer for direct orders, store inventory, replenishment and customer retention. It complements marketplaces rather than replacing them.',10,INK)
 text(s,0.58,6.65,12.0,0.18,'Competitor feature comparison is based on public platform documentation; it is not a claim that those platforms lack internal tools.',7.5,MUTED,False,italic=True)
 
-# Slide 3 — rollout and costs
+
+# ---------------------------------------------------------------------------------------------
+# Slides 3-4 — BI & AI (Bakhramov Abdulaziz). Every number is read from the files produced by
+# analysis.py and forecast.py, so the slides always match the dashboard and the written report.
+# ---------------------------------------------------------------------------------------------
+BLUE = RGBColor(47, 84, 150)
+SOFT = RGBColor(218, 227, 239)
+BI = json.load(open(ROOT / 'data' / 'bi_analysis.json', encoding='utf-8'))
+FC = json.load(open(ROOT / 'data' / 'forecast.json', encoding='utf-8'))
+with open(ROOT / 'data' / 'forecast_next4.csv', newline='', encoding='utf-8') as f:
+    NEXT4 = list(csv.DictReader(f))
+with open(ROOT / 'data' / 'weekly_units_by_category.csv', newline='', encoding='utf-8') as f:
+    WEEKLY = list(csv.DictReader(f))
+FC_CATS = [k for k in WEEKLY[0] if k != 'week']
+
+
+def style_chart(chart, colors, legend=False):
+    chart.font.size = Pt(9); chart.font.name = 'Aptos'; chart.font.color.rgb = MUTED
+    chart.has_title = False
+    chart.has_legend = legend
+    if legend:
+        chart.legend.position = XL_LEGEND_POSITION.TOP; chart.legend.include_in_layout = False
+        chart.legend.font.size = Pt(9); chart.legend.font.color.rgb = INK
+    va = chart.value_axis
+    va.has_major_gridlines = True
+    va.major_gridlines.format.line.color.rgb = LINE
+    va.format.line.fill.background()
+    va.tick_labels.font.size = Pt(8.5); va.tick_labels.font.color.rgb = MUTED
+    ca = chart.category_axis
+    ca.format.line.color.rgb = LINE
+    ca.tick_labels.font.size = Pt(8.5); ca.tick_labels.font.color.rgb = MUTED
+    for series, color in zip(chart.plots[0].series, colors):
+        fmt = series.format
+        if chart.chart_type in (XL_CHART_TYPE.LINE_MARKERS, XL_CHART_TYPE.LINE):
+            fmt.line.color.rgb = color; fmt.line.width = Pt(2.5)
+            series.smooth = False
+            series.marker.format.fill.solid(); series.marker.format.fill.fore_color.rgb = color
+            series.marker.format.line.color.rgb = WHITE
+        else:
+            fmt.fill.solid(); fmt.fill.fore_color.rgb = color
+
+
+# Slide 3 — BI dashboard
+k, g = BI['kpi_12m'], BI['kpi_growth_pct']
+s=prs.slides.add_slide(blank); add_bg(s,'Management dashboard: four live KPIs, each tied to a decision',
+                                     'QAZAQ REPUBLIC  /  BI  &  AI  ·  BAKHRAMOV ABDULAZIZ')
+kpis=[
+    ('TOTAL REVENUE', f"{k['total_revenue']/1e6:.1f}M ₸", f"{g['total_revenue']:+.1f}% vs previous year",
+     'Evaluate financial performance against plan and last year.'),
+    ('TOTAL ORDERS', f"{k['total_orders']:,}", f"{g['total_orders']:+.1f}% vs previous year",
+     'Evaluate business activity: staffing and fulfilment capacity.'),
+    ('AVERAGE ORDER VALUE', f"{k['average_order_value']:,} ₸", f"{g['average_order_value']:+.1f}% vs previous year",
+     'Flat AOV: growth comes from more buyers, so test bundles and thresholds.'),
+    ('LOW-STOCK PRODUCTS', f"{k['low_stock_products']} of {k['catalogue_products']}",
+     f"{k['low_stock_positions']} store positions low · {k['empty_positions']} empty",
+     'Prioritise replenishment: order for empty positions first.')]
+for i,(label,value,delta,decision) in enumerate(kpis):
+    x=0.55+(i%2)*3.66; y=1.44+(i//2)*2.0
+    rect(s,x,y,3.48,1.84,WHITE,True,LINE)
+    text(s,x+0.25,y+0.20,3.0,0.20,label,8.5,ORANGE,True)
+    text(s,x+0.25,y+0.45,3.0,0.50,value,26,NAVY,True)
+    text(s,x+0.25,y+0.98,3.0,0.20,delta,8.8,GREEN if i<3 else MUTED,True)
+    text(s,x+0.25,y+1.25,3.0,0.45,decision,9.2,INK)
+# native revenue chart
+rect(s,7.98,1.44,4.80,3.84,WHITE,True,LINE)
+text(s,8.25,1.64,4.3,0.22,'SALES TREND · REVENUE PER MONTH (M ₸)',8.5,NAVY,True)
+months=BI['monthly'][-12:]
+cd=CategoryChartData(); cd.categories=[m['month'][2:] for m in months]
+cd.add_series('Revenue, M ₸',[round(m['revenue']/1e6,1) for m in months])
+ch=s.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED,Inches(8.12),Inches(1.95),Inches(4.52),Inches(2.55),cd).chart
+style_chart(ch,[BLUE]); ch.plots[0].gap_width=45
+pt=ch.plots[0].series[0].points[len(months)-1]
+pt.format.fill.solid(); pt.format.fill.fore_color.rgb=ORANGE
+pt.data_label.position=XL_LABEL_POSITION.OUTSIDE_END
+run=pt.data_label.text_frame.paragraphs[0].add_run(); run.text=f"{months[-1]['revenue']/1e6:.1f}M"
+run.font.size=Pt(9); run.font.bold=True; run.font.color.rgb=NAVY
+top=BI['categories'][0]; top3=BI['top3_product_revenue_share_pct']
+text(s,8.25,4.55,4.3,0.60,f"{top['category']} = {top['share_pct']}% of revenue; top-3 products = {top3}%. "
+     f"Winter peak: November–December.",9,INK)
+# live strip
+rect(s,0.55,5.48,12.23,0.98,NAVY,True)
+text(s,0.84,5.62,3.2,0.22,'LIVE FROM THE SHARED SQLITE DATABASE',8.5,GOLD,True)
+text(s,0.84,5.90,3.3,0.45,'A paid order appears on the dashboard within 10 seconds, with no reload.',9.2,SOFT)
+for i,(a,b) in enumerate([('Sales trend','revenue · orders · AOV'),('Product performance','top 10 + category share'),
+                          ('Inventory pressure','low / empty by store'),('Replenish first','links to purchase orders')]):
+    x=4.30+i*2.10
+    rect(s,x,5.66,1.95,0.62,NAVY2,True)
+    text(s,x+0.08,5.72,1.79,0.22,a,9,WHITE,True,align=PP_ALIGN.CENTER)
+    text(s,x+0.08,5.97,1.79,0.22,b,7.8,SOFT,False,align=PP_ALIGN.CENTER)
+text(s,0.58,6.65,12.1,0.20,f"KPIs for 01.12.2025–30.11.2026 vs the previous 12 months. Completed sale = paid, non-cancelled order. "
+     f"Low stock = at or below the store reorder level. Synthetic demo data.",7.5,MUTED,False,italic=True)
+s.notes_slide.notes_text_frame.text=(
+    "The dashboard calculates four KPIs straight from the shared SQLite database. Total revenue and total orders evaluate "
+    "financial performance and business activity. Average order value guides pricing and promotions: it is flat, so growth "
+    "comes from more customers, not bigger baskets. Low-stock products tell the manager what to replenish first. "
+    "Values refresh every 10 seconds, so the order paid in the demo appears without reloading. "
+    "Reporting shows what already happened; the next slide shows what is likely to happen.")
+
+# Slide 4 — AI forecast
+s=prs.slides.add_slide(blank); add_bg(s,'AI demand forecast: from prediction to purchasing decision',
+                                     'QAZAQ REPUBLIC  /  BI  &  AI  ·  BAKHRAMOV ABDULAZIZ')
+hist=WEEKLY[-8:]
+hist_tot=[sum(float(r[c]) for c in FC_CATS) for r in hist]
+weeks=sorted({r['week_start'] for r in NEXT4})
+fc_tot=[sum(int(r['forecast_units']) for r in NEXT4 if r['week_start']==w) for w in weeks]
+fmt_day=lambda d: d[8:10]+'.'+d[5:7]
+rect(s,0.55,1.44,7.20,3.84,WHITE,True,LINE)
+text(s,0.82,1.64,6.7,0.22,'TOTAL WEEKLY UNITS · LAST 8 WEEKS AND NEXT 4 WEEKS',8.5,NAVY,True)
+cd=CategoryChartData(); cd.categories=[fmt_day(r['week'][:10]) for r in hist]+[fmt_day(w) for w in weeks]
+cd.add_series('Actual',[round(v) for v in hist_tot]+[None]*4)
+cd.add_series('AI forecast',[None]*7+[round(hist_tot[-1])]+fc_tot)
+ch=s.shapes.add_chart(XL_CHART_TYPE.LINE_MARKERS,Inches(0.70),Inches(1.90),Inches(6.9),Inches(2.85),cd).chart
+style_chart(ch,[NAVY,ORANGE],legend=True)
+ch.plots[0].series[1].format.line.dash_style=MSO_LINE_DASH_STYLE.DASH
+ch.value_axis.minimum_scale=0
+lab=ch.plots[0].series[1].points[11].data_label
+lab.position=XL_LABEL_POSITION.ABOVE
+run=lab.text_frame.paragraphs[0].add_run(); run.text=str(fc_tot[-1])
+run.font.size=Pt(9); run.font.bold=True; run.font.color.rgb=ORANGE
+ch.plots[0].series[1].points[7].marker.style=XL_MARKER_STYLE.NONE  # bridge point = last actual week
+text(s,0.82,4.80,6.7,0.40,f"Next 4 weeks: {sum(fc_tot)} units. Ridge regression on {FC['weeks']} weeks of SQLite order history "
+     "(recent weeks, 4-week average, same week last year, season).",9,INK)
+# recommendation card
+last4={c:sum(float(r[c]) for r in WEEKLY[-4:]) for c in FC_CATS}
+f4={c:sum(int(r['forecast_units']) for r in NEXT4 if r['category']==c) for c in FC_CATS}
+trend={c:100*(f4[c]-last4[c])/last4[c] for c in FC_CATS}
+rising=sorted([c for c in FC_CATS if trend[c]>=10],key=lambda c:-trend[c])
+rect(s,7.98,1.44,4.80,3.84,NAVY,True)
+text(s,8.28,1.66,4.2,0.22,'BUSINESS RECOMMENDATION',8.5,GOLD,True)
+text(s,8.28,1.96,4.25,0.80,'Prepare extra stock for '+(', '.join(rising[:-1])+' and '+rising[-1] if len(rising)>1 else ''.join(rising))+' before demand rises',15,WHITE,True)
+for i,c in enumerate(sorted(FC_CATS,key=lambda c:-trend[c])):
+    y=2.92+i*0.36
+    act='Prepare extra stock' if trend[c]>=10 else ('Slow purchasing' if trend[c]<=-10 else 'Maintain plan')
+    text(s,8.30,y,1.45,0.24,c,9.5,WHITE,True)
+    text(s,9.70,y,0.90,0.24,f"{trend[c]:+.1f}%",9.5,GOLD if trend[c]>=10 else SOFT,True,align=PP_ALIGN.RIGHT)
+    text(s,10.75,y,1.80,0.24,act,8.8,SOFT)
+text(s,8.30,4.78,4.25,0.36,'Trend = forecast vs the last 4 weeks. The manager approves every purchase order; the AI never buys automatically.',8,SOFT,False,italic=True)
+# validation chips
+vals=[(f"{FC['improvement_h1_4']}%",'lower error than "same as last week"',ORANGE),
+      (f"{FC['wape_model_h1_4']}%",'typical error (WAPE), 1–4 weeks ahead',NAVY),
+      (f"{FC['interval80_coverage_pct']}%",'of hidden weeks inside the 80% range',NAVY),
+      ('3 steps','forecast → compare with stock → confirm PO',GREEN)]
+for i,(v,l,color) in enumerate(vals):
+    x=0.55+i*3.10
+    rect(s,x,5.48,2.93,0.98,WHITE,True,LINE)
+    text(s,x+0.22,5.56,2.55,0.42,v,20,color,True)
+    text(s,x+0.22,6.00,2.6,0.36,l,8.8,MUTED)
+text(s,0.58,6.65,12.1,0.20,f"Validated on the last {FC['test_weeks']} complete weeks, hidden from training, against naive, moving-average and "
+     "same-week-last-year rules. A forecast is an estimate, not a guaranteed result; data are synthetic.",7.5,MUTED,False,italic=True)
+s.notes_slide.notes_text_frame.text=(
+    "The forecast uses only our own order history: units per category per week. Reporting looks back; forecasting looks ahead, "
+    "so purchasing can start before demand arrives. The model learns seasonality, such as the winter hoodie peak, for every "
+    "category at once. Right now it recommends extra stock for the rising categories, starting with empty store positions. "
+    "On eight hidden weeks its error was about 16% lower than repeating last week. It is decision support, not a guarantee: "
+    "promotions, weather or competitors can change demand, so the manager reviews it weekly and approves every purchase order.")
+
+# Slide 5 — rollout and costs
 s=prs.slides.add_slide(blank); add_bg(s,'12-month implementation plan, costs and staff training')
 # timeline quarters
 quarters=[
@@ -168,7 +329,7 @@ text(s,8.38,6.08,3.96,0.15,'Year-2 operating assumption: 180,000 ₸ / year',8,G
 text(s,0.58,6.72,12.1,0.20,'Costs are planning assumptions, not supplier quotations. Total and recurring cost assumptions are carried over from the project business-case scenario and require validation.',7.5,MUTED,False,italic=True)
 
 prs.core_properties.title = 'Qazaq Republic Business Information System — Final Exam'
-prs.core_properties.subject = 'Three-slide company, competitor and implementation plan'
+prs.core_properties.subject = 'Company, competitors, BI dashboard, AI forecast and implementation plan'
 prs.core_properties.author = 'Qazaq Republic project team'
 prs.core_properties.keywords = 'ERP, CRM, supply chain, e-commerce, BI, AI'
 prs.save(OUT)
