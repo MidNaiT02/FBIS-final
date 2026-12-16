@@ -4,7 +4,7 @@
 
 This is a retail business information system for the Qazaq Republic course project, not a personal portfolio. The interface therefore follows a real retail journey: collection discovery, variant selection, cart and checkout, order tracking, store fulfilment, inventory replenishment, CRM, BI and AI-assisted demand planning.
 
-The visual direction translates the supplied hand-drawn manhwa / cinematic industrial-fantasy brief into an original Qazaq Republic treatment. It uses broad aesthetic qualities—paper grain, pencil-like linework, expressive editorial typography, parchment callouts, painterly light, warm amber rim-light and restrained magenta-violet accents—without copying protected characters, art, logos or layouts from any existing series.
+The visual direction uses an original editorial retail treatment: paper grain, pencil-like linework, expressive typography, parchment callouts, warm amber light and restrained rose accents. It avoids borrowing protected characters, logos or layouts from existing media.
 
 ## Architecture decision
 
@@ -34,8 +34,8 @@ The existing application is FastAPI + SQLite with a semantic HTML/CSS/vanilla Ja
 ### Palette logic
 
 - Ink and paper: `--ink-800`, `--ink-700`, `--ink-600`, `--paper-100` and supporting parchment tones.
-- Hextech warm: amber/gold highlights for actions, chapter markers, selection and inventory signals.
-- Shimmer: magenta/violet for secondary accents and error/danger emphasis; used sparingly.
+- Amber: warm highlights for actions, chapter markers, selection and inventory signals.
+- Rose: restrained secondary accents and emphasis; used sparingly.
 - Teal: shadow partner for depth and industrial atmosphere.
 - Acid green: reserved for positive inventory/payment/order statuses.
 
