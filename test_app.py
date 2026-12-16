@@ -238,7 +238,7 @@ with TestClient(A.app) as c:
     assert forecast.json()["history_source"] == "SQLite Orders + OrderItems"
     assert forecast.json()["metrics"]["horizon_weeks"] == 4
     assert len(forecast.json()["forecast"]) >= 4
-    assert {row["category"] for row in forecast.json()["forecast"]} >= {"Outerwear"}
+    assert {row["category"] for row in forecast.json()["forecast"]} >= {"T-shirt", "Hoodie", "Bottoms"}
 
     # Dashboard KPI definitions, returns and cancellation stock restoration.
     assert c.get("/api/kpis", headers=operator).status_code == 403
