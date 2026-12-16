@@ -116,5 +116,68 @@ class FrontendAcceptanceTests(unittest.TestCase):
         self.assertTrue((ROOT / "static" / "og-qazaq-republic.svg").exists())
 
 
+    def test_catalogue_displays_product_art_and_keeps_catalogue_first_on_mobile(self):
+        self.assertIn('class="product-art"', HTML)
+        self.assertIn("class=\"garment-shape\"", HTML)
+        self.assertIn(".product-art-mark", CSS)
+        self.assertNotIn("order:-1", CSS)
+
+    def test_checkout_creates_order_before_customer_payment(self):
+        checkout = HTML[HTML.index("async function checkout"):HTML.index("async function myorders")]
+        self.assertIn("POST','/orders", checkout)
+        self.assertNotIn("/pay", checkout)
+        self.assertIn("await myorders()", checkout)
+        self.assertIn("Place order</button>", HTML)
+        self.assertIn("Pay</button>", HTML)
+        self.assertIn("store_id", HTML)
+
+    def test_my_orders_uses_manual_refresh_and_shows_assigned_store(self):
+        myorders = HTML[HTML.index("async function myorders"):HTML.index("async function pay")]
+        self.assertIn("Assigned store:", myorders)
+        self.assertIn("store_id", myorders)
+        self.assertIn("onclick=\"myorders()\"", myorders)
+        self.assertNotIn("setTimeout(myorders", myorders)
+
+    def test_customer_can_request_an_item_return(self):
+        self.assertIn("makeCustomerReturn", HTML)
+        self.assertIn("customerReturn", HTML)
+        self.assertIn("POST','/returns", HTML)
+
+    def test_store_stock_adjustment_is_exposed_in_the_ui(self):
+        self.assertIn("saveStockAdjustment", HTML)
+        self.assertIn("PUT','/stock", HTML)
+        self.assertIn("Manual adjustment", HTML)
+
+    def test_long_table_feedback_panels_are_before_the_tables(self):
+        low_start = HTML.index("async function lowstock")
+        low_end = HTML.index("async function createPO", low_start)
+        low = HTML[low_start:low_end]
+        self.assertLess(low.index('id="lowmsg"'), low.index("<table"))
+        crm_start = HTML.index("async function crm()")
+        crm_end = HTML.index("async function showCustomerHistory", crm_start)
+        crm = HTML[crm_start:crm_end]
+        self.assertLess(crm.index('id="historybox"'), crm.index("<table"))
+        self.assertIn("showCustomerHistory", HTML)
+        self.assertNotIn("async function history(", HTML)
+
+    def test_multi_line_orders_and_purchase_orders_render_as_groups(self):
+        self.assertIn("o.items.map(item", HTML)
+        self.assertIn("x.items.map(it", HTML)
+        backend = (ROOT / "app.py").read_text(encoding="utf-8")
+        self.assertIn('order.setdefault("items", []).append(item)', backend)
+        self.assertIn('po.setdefault("items", []).append(item)', backend)
+
+    def test_crm_counts_all_customers_and_operator_cannot_advance_orders(self):
+        backend = (ROOT / "app.py").read_text(encoding="utf-8")
+        crm_start = backend.index('@app.get("/api/crm/segments")')
+        crm_end = backend.index('@app.get("/api/customers/', crm_start)
+        self.assertIn("WITH customer_orders AS", backend[crm_start:crm_end])
+        status_start = backend.index('def set_status(')
+        status_end = backend.index('@app.get("/api/orders/{oid}/history")', status_start)
+        self.assertIn('need(u, "store", "manager")', backend[status_start:status_end])
+        self.assertNotIn('"operator"', backend[status_start:status_end])
+
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
