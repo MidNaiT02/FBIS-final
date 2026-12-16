@@ -84,7 +84,7 @@ with TestClient(A.app) as c:
                                          "username": "demobuyer", "password": "demopassword1"})
     assert reg.status_code == 200, reg.text
     buyer = token("demobuyer", "demopassword1")
-    buyer_order = c.post("/api/orders", headers=buyer, json={"items": [{"variant_id": variant_id, "quantity": 1}]})
+    buyer_order = c.post("/api/orders", headers=buyer, json={"address": "Abay 1", "items": [{"variant_id": variant_id, "quantity": 1}]})
     assert buyer_order.status_code == 200, buyer_order.text
     bo = buyer_order.json()
     buyer_store = token(f"store{bo['store_id']:02d}", f"store{bo['store_id']:02d}")
@@ -94,7 +94,7 @@ with TestClient(A.app) as c:
     assert c.get("/api/orders", headers=buyer).status_code == 403
     assert c.get("/api/my/orders", headers=buyer).json()[0]["order_id"] == bo["order_id"]
     assert c.patch(f"/api/orders/{bo['order_id']}/status", headers=buyer_store, json={"status": "packed"}).status_code == 409
-    paid = c.post(f"/api/orders/{bo['order_id']}/pay", headers=buyer, json={"method": "card"})
+    paid = c.post(f"/api/orders/{bo['order_id']}/pay", headers=buyer, json={"address": "Abay 1", "method": "card"})
     assert paid.status_code == 200 and paid.json()["payment_status"] == "paid"
     assert "no real money" in paid.json()["mode"]
     paid_erp = c.get("/api/erp/summary", headers=manager).json()
@@ -107,14 +107,14 @@ with TestClient(A.app) as c:
     for status in ("shipped", "delivered"):
         assert c.patch(f"/api/orders/{bo['order_id']}/status", headers=buyer_store, json={"status": status}).status_code == 200
     for n in range(2):
-        new = c.post("/api/orders", headers=buyer, json={"variant_id": variant_id, "quantity": 1})
+        new = c.post("/api/orders", headers=buyer, json={"address": "Abay 1", "variant_id": variant_id, "quantity": 1})
         assert new.status_code == 200, new.text
         no = new.json()
-        assert c.post(f"/api/orders/{no['order_id']}/pay", headers=buyer, json={"method": "wallet"}).status_code == 200
+        assert c.post(f"/api/orders/{no['order_id']}/pay", headers=buyer, json={"address": "Abay 1", "method": "wallet"}).status_code == 200
         buyer_store_for_order = token(f"store{no['store_id']:02d}", f"store{no['store_id']:02d}")
         for status in ("packed", "shipped", "delivered"):
             assert c.patch(f"/api/orders/{no['order_id']}/status", headers=buyer_store_for_order, json={"status": status}).status_code == 200
-    promo_order = c.post("/api/orders", headers=buyer, json={"variant_id": variant_id, "quantity": 1})
+    promo_order = c.post("/api/orders", headers=buyer, json={"address": "Abay 1", "variant_id": variant_id, "quantity": 1})
     assert promo_order.status_code == 200, promo_order.text
     assert promo_order.json()["promo_code"] == "LOYAL10" and promo_order.json()["discount_amount"] > 0
     crm = c.get("/api/crm/segments", headers=manager)
@@ -162,13 +162,13 @@ with TestClient(A.app) as c:
     assert c.get(f"/api/orders/{bo['order_id']}/history", headers=other).status_code == 403
     # Invalid transition and unauthorised role are rejected.
     assert c.patch(f"/api/orders/{bo['order_id']}/status", headers=buyer_store, json={"status": "packed"}).status_code == 409
-    assert c.patch(f"/api/orders/{bo['order_id']}/status", headers=buyer, json={"status": "packed"}).status_code == 403
+    assert c.patch(f"/api/orders/{bo['order_id']}/status", headers=buyer, json={"address": "Abay 1", "status": "packed"}).status_code == 403
     # Cancellation restores stock, writes history, and a cancelled order cannot be advanced.
     cv = c.get("/api/catalog", headers=operator).json()["variants"][1]["variant_id"]
-    cancel_order = c.post("/api/orders", headers=buyer, json={"items": [{"variant_id": cv, "quantity": 2}]}).json()
+    cancel_order = c.post("/api/orders", headers=buyer, json={"address": "Abay 1", "items": [{"variant_id": cv, "quantity": 2}]}).json()
     cstore = token(f"store{cancel_order['store_id']:02d}", f"store{cancel_order['store_id']:02d}")
     qty_reserved = next(x["stock_qty"] for x in c.get(f"/api/stock?variant_id={cv}", headers=operator).json() if x["store_id"] == cancel_order["store_id"])
-    assert c.post(f"/api/orders/{cancel_order['order_id']}/pay", headers=buyer, json={"method": "card"}).status_code == 200
+    assert c.post(f"/api/orders/{cancel_order['order_id']}/pay", headers=buyer, json={"address": "Abay 1", "method": "card"}).status_code == 200
     assert c.patch(f"/api/orders/{cancel_order['order_id']}/status", headers=cstore, json={"status": "cancelled"}).status_code == 200
     qty_restored = next(x["stock_qty"] for x in c.get(f"/api/stock?variant_id={cv}", headers=operator).json() if x["store_id"] == cancel_order["store_id"])
     assert qty_restored == qty_reserved + 2
@@ -244,3 +244,18 @@ with TestClient(A.app) as c:
     assert c.get("/", headers=manager).status_code == 200
 
 print("ALL INTEGRATION TESTS PASSED")
+
+
+def test_access_control_and_logout():
+    with TestClient(A.app) as c:
+        def head(u, p):
+            return {"Authorization": "Bearer " + c.post("/api/login", json={"username": u, "password": p}).json()["token"]}
+        buyer = head("customer", "customer123")
+        for path in ("/api/orders", "/api/kpis", "/api/audit", "/api/stock?variant_id=1", "/api/crm/segments", "/api/suppliers"):
+            assert c.get(path, headers=buyer).status_code == 403, path
+        assert c.get("/api/kpis", headers=head("store01", "store01")).status_code == 403
+        assert c.post("/api/orders", headers=buyer, json={"variant_id": 1}).status_code == 422
+        taken = c.get("/api/me", headers=buyer).json()["phone"]
+        assert c.post("/api/register", json={"name": "Intruder", "phone": taken, "username": "intruder", "password": "password123"}).status_code == 409
+        assert c.post("/api/logout", headers=buyer).status_code == 200
+        assert c.get("/api/me", headers=buyer).status_code == 401
