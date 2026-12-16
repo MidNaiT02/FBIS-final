@@ -1,6 +1,7 @@
 # Abilkaiyr Akzhigitov — Data & ERP Defence Notes
 
-**Role:** Data & ERP Lead  
+**Role:** Data & ERP Lead
+**Presentation:** Slide 1 (0:00–0:40); live ERP proof 4:45–5:30. See DEMO_RUNBOOK.md.  
 **Module ownership:** shared SQLite database, schema design, seed data, database integrity, ERP stock/sales records and database documentation.
 
 ## 1. What I implemented

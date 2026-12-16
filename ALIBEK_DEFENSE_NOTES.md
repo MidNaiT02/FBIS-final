@@ -1,6 +1,7 @@
 # Alibek Kurbanaliyev — Process & Supply Chain Defence Notes
 
 **Role:** Process & Supply Chain Lead
+**Presentation:** Slide 2 (0:40–1:20); combined lifecycle and replenishment demo 5:30–7:00. Rehearse the essential steps in this slot; the longer detail below is for practice and questions.
 **Module ownership:** order lifecycle, order history, cancellation, low-stock alerts, reorder suggestions, supplier directory, purchase orders, goods receipt, staff operational screens, process diagrams.
 
 ## 1. What I implemented

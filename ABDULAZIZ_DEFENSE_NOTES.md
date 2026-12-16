@@ -17,11 +17,11 @@
 | Analysis | `analysis.py`: Q1–Q8 SQL report, KPIs with YoY growth, category/product performance, seasonality index, inventory pressure. Draws `fig_dashboard.png` and `fig_sales_analysis.png` |
 | Tests | `test_app.py`: the four KPIs equal independent SQL; an unpaid checkout does not change revenue; after payment, revenue rises by the order total and orders by 1; forecast shape, intervals, horizons and that the model beats naive |
 
-## 2. Exam demo (slot 7:45–9:15 in `DEMO_RUNBOOK.md`, about 1.5 minutes)
+## 2. Exam demo (slot 7:30–8:45 in `DEMO_RUNBOOK.md`, about 1 minute 15 seconds)
 
 Before the defence: start the server about a minute early (the forecast model trains in the background at start-up), sign in as `manager / manager123` in a second browser tab and leave the Dashboard open.
 
-1. **Dashboard** opens on **Report year**: the same four numbers as slide 3, plus the order the customer paid a minute ago in Dastan's step. Point at the revenue and order count.
+1. **Dashboard** opens on **Report year**: the same four numbers as slide 4, plus the order the customer paid a minute ago in Dastan's step. Point at the revenue and order count.
 2. One sentence per KPI: revenue (financial performance), orders (business activity), AOV (pricing and promotions), low-stock products (replenishment priority).
 3. Scroll: sales trend (November–December hoodie peak), product performance (three hoodies lead), inventory pressure by store and the "Replenish first" list.
 4. Open **AI forecast**:
@@ -34,23 +34,13 @@ Optional live proof: pay an order in another tab and point at the revenue card c
 
 ## 3. Speech text
 
-### Slide 3 (about 50 seconds)
+### Slide 4 — BI and AI (about 45–55 seconds)
 
-> Good afternoon. I'm Abdulaziz, and I was responsible for business intelligence and AI: turning the data in our shared database into information a manager can act on.
+> I am Abdulaziz, the BI and AI lead. This slide combines the four live KPIs and our four-week forecast. Revenue of 139.1 million tenge measures financial performance. The 4,069 orders guide staffing, average order value of 34,188 tenge guides pricing, and 16 of 20 low-stock products identify replenishment priorities. The dashboard refreshes every ten seconds.
 >
-> This slide shows the management dashboard. It has four KPIs, and each one is tied to a decision. For the reporting year, December 2025 to November 2026, **total revenue** is 139.1 million tenge, up 10.7 percent. That shows financial performance. **Total orders** are 4,069, up 9.8 percent. That is business activity, and it drives staffing and fulfilment capacity. **Average order value** is 34,188 tenge, almost flat. So growth comes from more customers, not bigger baskets, and that is a signal to test bundles or free-delivery thresholds. Finally, **16 of 20 products** have at least one store size below minimum stock, and 75 positions are empty, so the manager knows what to replenish first.
->
-> All numbers are calculated directly from the shared SQLite database, and the dashboard refreshes every ten seconds. A payment made in the shop appears without reloading the page.
+> Reporting explains what happened. Ridge regression uses 104 weeks of order history to forecast 789 units for the next four weeks. We recommend preparing additional stock for Kids, Accessories and Bottoms. The model achieved 15.9 percent lower error than the last-week baseline, with WAPE of 17.8 percent. Forecasts are estimates; managers approve purchases. The live dashboard contains the complete history, ranges, validation and recommendations.
 
-### Slide 4 (about 50 seconds)
-
-> Reporting tells us what already happened. Forecasting tells us what is likely to happen, so purchasing can start before demand arrives.
->
-> Our model is a Ridge regression trained on 104 weeks of our own order history. It uses the last weeks, the four-week average, the same week last year and the season. For the next four weeks it forecasts 789 units. More importantly, it turns that into a recommendation: prepare extra stock for **Kids, Accessories and Bottoms**, where demand is expected to rise by 10 to 25 percent.
->
-> We validated it on eight weeks the model never saw. Its error is **15.9 percent lower** than simply repeating last week, and the typical error is about 18 percent. A forecast is not a guarantee: promotions, weather or competitors can change demand. So it supports the manager's decision, and the manager still approves every purchase order.
-
-### Live demo (about 1.5 minutes)
+### Live demo (about 1 minute 15 seconds)
 
 > I'm signed in as the manager. The dashboard opens on the reporting year, with the same numbers as my slide plus the order our customer just paid: revenue and the order count went up by exactly that order.
 >

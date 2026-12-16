@@ -1,34 +1,33 @@
 # 10-minute live demo — Qazaq Republic IS
 
-**Story:** a customer buys a clothing item online; the store reserves and fulfils the order; the system flags low stock; the manager replenishes it and checks the effect in BI/AI/CRM.
+**Story:** one shared system tracks a purchase from the customer account to stock reservation, payment, delivery, replenishment, dashboard and CRM. The single exam presentation has exactly five slides, one per student, in numbered role order. All operating records are simulated.
 
-| Time | Presenter | Demonstration |
+| Time | Presenter | Slide or demonstration |
 |---:|---|---|
-| 0:00–0:45 | Aigerim | Introduce Qazaq Republic and the three problems: online revenue opportunity, fulfilment/stock visibility and repeat-customer retention. Clarify that project data are simulated. |
-| 0:45–2:15 | Dastan | Register or sign in as `customer / customer123`; browse the catalogue; select a product size/colour; add it to the cart; place the order; open My orders; confirm the assigned store and pay with the test card option; show order tracking. |
-| 2:15–3:30 | Alibek | Sign out and sign in as the store assigned in the order response (e.g. `store04 / store04`); open Orders; advance new → packed → shipped → delivered. Explain the state transition and payment check. |
-| 3:30–5:00 | Abilkaiyr | Show Stock check and the inventory reduction for the ordered variant. Open the Low stock view and explain the supplier, lead time and suggested reorder quantity. |
-| 5:00–6:30 | Alibek | Create a purchase order from a low-stock row; open Purchase orders; receive goods; return to Stock check to show the stock increase. |
-| 6:30–7:45 | Aigerim | Open CRM; explain New 0 / Regular 1–2 / VIP 3+ delivered orders, valuable and repeat filters, individual history and spending. Show the customer-facing automatic LOYAL10 preview and saved discount. For the complete Student 5 script see STUDENT_5_DEMO.md. |
-| 7:45–9:15 | Abdulaziz | Open Dashboard (Report year = slide 3 figures plus the order just paid); interpret the four KPIs (total revenue, total orders, AOV, low-stock products) and their decisions; the customer's paid order is already included. Show sales trend and inventory pressure. Open AI forecast; read the business recommendation, show a category's forecast with its 80% range, the purchasing plan and the validation (about 16% lower error than the naive rule). Details: `ABDULAZIZ_DEFENSE_NOTES.md`. |
-| 9:15–10:00 | All | Summarize the shared database and hand over to Q&A. Each member should answer one question about their feature and one about a different module. |
+| 0:00–0:40 | Abilkaiyr | Slide 1: Qazaq Republic, the database, stock records and the ERP transaction. |
+| 0:40–1:20 | Alibek | Slide 2: payment gate, delivery states, low stock and supplier replenishment. |
+| 1:20–2:00 | Dastan | Slide 3: mobile shopping journey and role-based access. |
+| 2:00–2:45 | Abdulaziz | Slide 4: four BI KPIs and four-week AI forecast. |
+| 2:45–3:30 | Aigerim | Slide 5: CRM segments, automatic LOYAL10, competitors, rollout and estimated cost. |
+| 3:30–4:45 | Dastan | Live mobile shop: log in, choose a variant and check out, then pay in My orders. Note order ID and assigned store. |
+| 4:45–5:30 | Abilkaiyr | Show decreased stock, stock movement ledger and paid-sales totals for the order. |
+| 5:30–7:00 | Alibek | Assigned store marks the order packed, shipped and delivered; show low-stock alert, create a PO and receive the goods. |
+| 7:00–7:30 | Dastan | Refresh My orders: show delivered status. |
+| 7:30–8:45 | Abdulaziz | Manager Dashboard: report-year values update after the demo payment, interpret KPI decisions, open AI forecast/purchasing recommendation and validation. |
+| 8:45–9:50 | Aigerim | Manager CRM: counts and individual profile, repeat/value flags. In customer tab show automatic VIP quote and saved discount; explain non-VIP rejection. Full optional steps in STUDENT_5_DEMO.md. |
+| 9:50–10:00 | All | Summarize one shared database; hand over to questions. |
 
-## Demo setup
+## Setup and rehearsal
 
-1. Install dependencies and start the server: `python -m pip install -r requirements.txt` then `uvicorn app:app --reload`.
-2. Check the server is available at `http://127.0.0.1:8000` and run `python test_app.py` before the defence.
-3. The seeded customer account includes prior store-purchase history. My orders now shows both online and store-channel purchases. Register a fresh customer for a clean end-to-end order demonstration.
-4. The My orders card displays the assigned store name, city and `storeNN` account. Use that exact store account for fulfilment; do not assume the order goes to store01.
-5. For the replenishment demonstration, select a low-stock row with a supplier shown and use its suggested quantity.
-6. Use Manager credentials only for the manager dashboard, CRM, suppliers, purchase orders, AI forecast and audit log.
+1. Run `python -m pip install -r requirements.txt`, `python build_presentation.py --check`, and `python test_app.py` before the exam.
+2. Launch a disposable copy with `python run_demo.py` and browse http://127.0.0.1:8000. Use separate browser profiles or tabs with independent sessions for customer, manager and store. Rehearse the exact order/city/variant and note stock before checkout. Keep customer and manager views ready; do not open long analytical reports in the timed slot.
+3. Use the seeded VIP customer `customer / customer123` for the integrated story so the same order shows LOYAL10; the test mode never charges money. A newly registered customer is New and cannot use LOYAL10. Register a fresh account during rehearsal, and optionally show the rejection if time allows.
+4. Use the exact assigned store shown in My orders (e.g. `store04 / store04`); the store account is not always store01. Select an actual low-stock row with a supplier and use its suggested quantity.
+5. Sign in as `manager / manager123` for full CRM, dashboard, supplier and forecast access. Start early so forecast model training completes. If time is short, demonstrate the actual core story before optional features.
+6. All participants should answer questions about their own part and at least one other module. Full English notes and the complete business comparison, seven-stage plan and cost estimates remain in the documentation and slide speaker notes. No extra slides are needed for the team's agreed presentation format.
 
-## Important statements to make accurately
+## Important statements
 
-- Payment is simulated; no real card or wallet transaction occurs.
-- Data and supplier lead times are synthetic examples, not Qazaq Republic's verified records.
-- The demand forecast reads delivered order lines from the shared SQLite database and reports four-week validation metrics against a seasonal-naive baseline; it supports planning and does not automatically issue purchase orders.
-- The supplier contacts are placeholders, and no courier, marketplace or payment-provider API is integrated.
-
-## Disposable exam session
-
-For a repeatable demonstration, use `python run_demo.py` instead of a persistent server. The launcher uses a temporary copy and discards new orders and backups after the session ends.
+- Data and supplier lead times are synthetic. Payment is simulated; no real card or wallet transaction occurs.
+- AI forecasting supports planning using the shared database; it does not automatically issue purchase orders. Forecasts are estimates, not guaranteed sales. The implementation budget is also an estimate, not actual company spending.
+- No real courier, payment or external marketplace integration exists. The application is a university prototype. Actual mobile-browser interaction and timing must be rehearsed before the defence.

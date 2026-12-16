@@ -49,3 +49,7 @@ I was responsible for the customer experience and access control. My work focuse
 - Staff and manager passwords are fixed demo values.
 - Sessions are lost when the server restarts.
 - Customers who already exist by phone number cannot register online by themselves.
+
+## Exam presentation
+
+Dastan owns slide 3, E-commerce & User Roles. Present at 1:20–2:00; demonstrate the mobile shopping and payment flow at 3:30–4:45, then show delivered tracking at 7:00–7:30. See DEMO_RUNBOOK.md.

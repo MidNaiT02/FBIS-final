@@ -100,7 +100,7 @@ To rebuild the generated historical data from scratch, run `python data.py` from
 
 ## 6. Submission files
 
-- `EXAM_PRESENTATION.pptx` — five-slide exam deck: company and retail challenges, competitors, BI dashboard (four KPIs), AI demand forecast, 12-month pilot plan and costs.
+- `EXAM_PRESENTATION.pptx` — the only five-slide exam deck, with one slide per student: Data & ERP, Process & Supply Chain, E-commerce & User Roles, BI & AI, CRM & Business Analysis.
 - `TEAM_CONTRIBUTIONS.md` — one-page contribution allocation for five members.
 - `DEMO_RUNBOOK.md` — 10-minute demo route.
 - `BUSINESS_CASE_SUMMARY.md` — illustrative financial case and assumptions.
@@ -117,12 +117,12 @@ To rebuild the generated historical data from scratch, run `python data.py` from
 - `process_diagrams.py` — draws the AS-IS, TO-BE and supply-chain figures.
 - `figures/` — architecture, updated ERD, BPMN, dashboard, SQL and forecast figures.
 
-The project contribution split documents five team members and their feature ownership.
+The project contribution split documents five team members and their feature ownership. The team agreed to use exactly five slides (one per presenter), without an additional title or appendix slide. The three business topics are retained in the relevant slides, speaker notes and detailed business documentation.
 
 ## 7. Student 5 CRM and exam materials
 
 - For an isolated exam session use `python run_demo.py`. This does not mutate the supplied database. The existing demo accounts remain unchanged and are for classroom use only.
 - Manager and operator can search and page through CRM profiles. Lifetime delivered value is based on order totals after discounts, while the recent frequency covers the last 365 calendar days. Repeat = 2+ delivered orders; valuable = top 10% of positive-spend profiles including ties. Store accounts cannot access full CRM.
 - The authenticated customer's account determines eligibility, never delivery-recipient fields. Staff orders require matching name/phone for existing profiles. The backend validates an optional promo_code at preview and creation, applies a single offer and uses the existing Payments and Orders tables. No new database or payment system is introduced.
-- `build_presentation.py` assembles `EXAM_PRESENTATION.pptx`: the three business slides of the editable `STUDENT_5_PRESENTATION.pptx` are copied unchanged (slides 1, 2 and 5), and the BI & AI slides 3–4 are generated in the same style from `data/bi_analysis.json` and `data/forecast*.json`. `python build_presentation.py --check` verifies the business slides still match the source and the BI/AI numbers still match the data; it never overwrites a different presentation. After editing the source or rerunning `analysis.py`/`forecast.py`, run `python build_presentation.py`.
+- `build_presentation.py` builds the single `EXAM_PRESENTATION.pptx` (five students, five slides) using the original theme resource `presentation_assets/theme.zip`, read-only SQLite counts and the existing BI/forecast JSON and CSV exports. Run `python build_presentation.py --check` to validate presentation order, ownership, notes, source figures and estimated budget. Run `python build_presentation.py` to rebuild; keep a backup of any manual PowerPoint edits, since the builder regenerates its own deck. Edit the builder to make durable content/layout changes. The previous separate Student 5 three-slide file is retired. Full competitor analysis and the implementation plan remain in their English documents.
 - Read BUSINESS_ANALYSIS.md, COMPETITOR_ANALYSIS.md, IMPLEMENTATION_PLAN.md and STUDENT_5_EXAM_SCRIPT.md. Follow STUDENT_5_DEMO.md and the retained team DEMO_RUNBOOK.md before the exam. The full estimate respects the team's 1,150,000 KZT cash envelope and adds hypothetical paid development; see the plan.

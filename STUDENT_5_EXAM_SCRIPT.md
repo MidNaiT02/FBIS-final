@@ -1,25 +1,20 @@
 # Student 5 exam speech and Q&A
 **Shointay Aigerim — CRM & Business Analysis Lead**
 
-## Slide 1 — Company and business problems
+## Slide 5 — CRM and business analysis (about 45–60 seconds)
 
-Good afternoon. My name is Aigerim Shointay, and my responsibility is customer relationship management and business analysis.
+My name is Aigerim Shointay. I lead CRM and business analysis. Our system addresses stock discrepancies, slow order processing and weak customer retention. The ERP, order workflow and CRM connect these problems to one database.
 
-Qazaq Republic is a Kazakh everyday-apparel brand that started in 2017. Our teaching prototype models a network of twelve stores in eight cities with twenty products. The data are simulated. Our three business risks would need confirmation using real company evidence.
+CRM has three segments: New with zero delivered orders, Regular with one or two, and VIP with three or more. VIP customers automatically receive ten percent off using LOYAL10. Profiles track spending, order history and purchase frequency. Only eligible accounts can receive the offer.
 
-First, stock discrepancies can cause a retailer to accept orders for unavailable sizes. Our ERP checks stock by store and variant, reserves the complete cart, records movements, and recommends replenishment. Second, slow processing and unclear responsibilities can delay an order. Our customer portal, payment state and fulfilment history connect the customer, store and manager. Third, weak retention and generic offers may fail to recognise loyal customers. My CRM tracks delivered purchases, frequency and spending. It automatically offers eligible VIP customers ten percent off.
+Compared with LC Waikiki and Zara's public shopping features, our proposed advantage is one connected system for inventory, order history, forecasting and explainable loyalty pricing. We propose a one-store, twelve-month pilot with staff training and a full estimated budget of 5.95 million tenge, including development. These are planning estimates, not actual company expenses.
 
-## Slide 2 — Competitors and competitive advantage
+## Additional business details for questions (not extra slides)
 
-We chose two direct apparel competitors in Kazakhstan: LC Waikiki and Zara. Their official pages describe online shopping, availability information, order support and promotional communication. Qazaq Republic already offers QR+ cashback. Our LOYAL10 proposal is a separate loyalty experiment.
-
-The proposed advantage is that our own retail workflow connects customer orders, store stock, supplier purchase orders, customer history and the demand forecast. Employees can see why a customer qualifies and explain the exact final price. We do not claim that competing retailers lack similar internal systems. Our pilot must validate the advantage.
-
-## Slide 3 — Implementation plan and costs
-
-We propose a twelve-month one-store pilot. First we confirm business requirements and reconcile the database and ERP. In months five and six we introduce the customer shop and CRM. Months seven and eight integrate supply chain. In months nine and ten we check BI and the four-week demand forecast. Month eleven is training and testing, followed by deployment and evaluation in month twelve.
-
-Our team estimates one million one hundred fifty thousand tenge excluding paid development. To include hypothetical paid software work, I added six hundred hours at eight thousand tenge per hour. The full estimated first-year pilot is five million nine hundred fifty thousand tenge. All amounts are planning estimates, not actual Qazaq Republic spending. We need a validated margin and pilot results before calculating ROI.
+- Company: Qazaq Republic is a Kazakh everyday-apparel brand founded in 2017. The prototype's operating data are synthetic.
+- Competitive comparison: LC Waikiki and Zara. See COMPETITOR_ANALYSIS.md for all five criteria; public sites do not establish their internal systems or tier rules. Qazaq Republic already has QR+ cashback.
+- Pilot: months 1–2 requirements, 3–4 ERP, 5–6 e-commerce and CRM, 7–8 supply chain, 9–10 BI and AI, 11 staff training/testing, 12 deployment/evaluation.
+- Estimate: 4,800,000 KZT development plus 1,150,000 KZT non-development envelope = 5,950,000 KZT. The detailed breakdown is in IMPLEMENTATION_PLAN.md and the slide notes.
 
 ## CRM demonstration
 
