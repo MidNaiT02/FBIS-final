@@ -214,15 +214,84 @@ function orderActions(o){let h='';if(NEXT_STATUS[o.status]&&S.role!=='operator'&
 const NEXT_STATUS={new:'packed',packed:'shipped',shipped:'delivered'};async function advance(id,s){try{await api('PATCH',`/orders/${id}/status`,{status:s});orders()}catch(e){alert(e.message)}}async function makeReturn(id){try{await api('POST','/returns',{order_item_id:id,reason:$('rs'+id).value});orders()}catch(e){alert(e.message)}}
 async function lowstock(){try{const r=await api('GET','/low-stock');$('main').innerHTML=`<section class="card"><h2>Low-stock alerts and reorder suggestions</h2><p class="sub">The reorder quantity is calculated from the current stock and reorder level. Create a purchase order directly from an alert.</p><div class="scroll"><table><tr><th>Store</th><th>Product / variant</th><th>On hand</th><th>Reorder level</th><th>Suggested order</th><th>Supplier</th><th>Lead time</th><th>Action</th></tr>${r.map(x=>`<tr><td>${esc(x.store)}</td><td>${esc(x.product)} · ${esc(x.size)} / ${esc(x.colour)}</td><td class="${x.stock_qty===0?'out':'low'}">${x.stock_qty}</td><td>${x.reorder_level}</td><td><input id="rq${x.store_id}_${x.variant_id}" type="number" min="1" max="1000" value="${x.suggested_reorder_qty}" style="width:75px"></td><td>${esc(x.suggested_supplier||'—')}</td><td>${x.delivery_days?x.delivery_days+' days':'—'}</td><td>${(S.role!=='operator'&&x.supplier_id)?`<button class="small primary" onclick="createPO(${x.supplier_id},${x.variant_id},${x.store_id},'rq${x.store_id}_${x.variant_id}')">Create PO</button>`:'—'}</td></tr>`).join('')}</table></div><div id="lowmsg"></div></section>`}catch(e){$('main').innerHTML=`<div class="msg err">${esc(e.message)}</div>`}}
 async function createPO(supplier,variant,store,input){try{const r=await api('POST','/purchase-orders',{supplier_id:supplier,variant_id:variant,store_id:store,quantity:+$(input).value});msg('lowmsg',`Purchase order #${r.purchase_order_id} created. Expected delivery: ${r.expected_at}. Estimated cost: ${fmt(r.estimated_cost)} KZT.`,'ok')}catch(e){msg('lowmsg',e.message,'err')}}
+async function makeBackup(){try{const r=await api('POST','/backup');msg('backupmsg','Backup saved: '+r.file,'ok')}catch(e){msg('backupmsg',e.message,'err')}}
+async function crm(){try{const d=await api('GET','/crm/segments');$('main').innerHTML=`<section class="card"><h2>CRM · customer segmentation</h2><p class="sub">Segments are calculated from delivered order history. VIP customers automatically receive the active promotion on their next order.</p><div class="kpis"><div class="kpi"><strong>${d.summary.VIP||0}</strong><span>VIP · 3+ delivered orders</span></div><div class="kpi"><strong>${d.summary.Regular||0}</strong><span>Regular · 2 delivered orders</span></div><div class="kpi"><strong>${d.summary.New||0}</strong><span>New · 0–1 delivered orders</span></div><div class="kpi"><strong>${d.promotion.discount_pct}%</strong><span>${esc(d.promotion.code)} · ${esc(d.promotion.segment)} promotion</span></div></div><div class="scroll" style="margin-top:14px"><table><tr><th>Customer</th><th>City</th><th>Delivered orders</th><th>Lifetime value</th><th>Segment</th><th>History</th></tr>${d.customers.map(x=>`<tr><td>${esc(x.name)}<span class="muted">${esc(x.phone)}</span></td><td>${esc(x.city)}</td><td>${x.delivered_orders}</td><td>${fmt(x.lifetime_value)} KZT</td><td>${statusTag(x.segment)}</td><td><button class="small" data-n="${esc(x.name)}" onclick="history(${x.customer_id},this.dataset.n)">View</button></td></tr>`).join('')}</table></div><div id="historybox"></div></section>`}catch(e){$('main').innerHTML=`<div class="msg err">${esc(e.message)}</div>`}}
+async function history(id,name){try{const r=await api('GET',`/customers/${id}/history`);$('historybox').innerHTML=`<div class="card"><h3>Order history · ${esc(name)}</h3><div class="scroll"><table><tr><th>Order</th><th>Date</th><th>Items</th><th>Status</th><th>Total</th><th>Promotion</th></tr>${r.map(x=>`<tr><td>#${x.order_id}</td><td>${x.created_at}</td><td>${esc(x.items)}</td><td>${statusTag(x.status)}</td><td>${fmt(x.total)} KZT</td><td>${esc(x.promo_code||'—')}</td></tr>`).join('')}</table></div></div>`}catch(e){$('historybox').textContent=e.message}}
+async function suppliers(){try{const r=await api('GET','/suppliers');$('main').innerHTML=`<section class="card"><h2>Supplier directory</h2><p class="sub">Supplier lead times are used to estimate purchase-order delivery dates. Contact details are demo placeholders.</p><div class="scroll"><table><tr><th>Supplier</th><th>City</th><th>Delivery lead time</th><th>Products supplied</th><th>Contact (demo)</th></tr>${r.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.city)}</td><td>${x.delivery_days} days</td><td>${x.product_count}</td><td>${esc(x.contact)}</td></tr>`).join('')}</table></div></section>`}catch(e){$('main').innerHTML=`<div class="msg err">${esc(e.message)}</div>`}}
+async function purchasing(){try{const r=await api('GET','/purchase-orders');$('main').innerHTML=`<section class="card"><h2>Purchase orders and goods receipt</h2><p class="sub">Receiving an order increases the selected store's inventory automatically.</p><div class="scroll"><table><tr><th>PO</th><th>Supplier</th><th>Store</th><th>Product / variant</th><th>Qty</th><th>Expected</th><th>Status</th><th>Action</th></tr>${r.map(x=>`<tr><td>#${x.purchase_order_id}</td><td>${esc(x.supplier)}</td><td>${esc(x.store)}</td><td>${esc(x.product)} ${esc(x.size)} / ${esc(x.colour)}</td><td>${x.quantity}</td><td>${x.expected_at}</td><td>${statusTag(x.status)}</td><td>${x.status==='ordered'?`<button class="small primary" onclick="receivePO(${x.purchase_order_id})">Receive goods</button>`:'—'}</td></tr>`).join('')}</table></div>${r.length?'':'<p class="muted">No purchase orders yet. Use Low stock → Create PO to start replenishment.</p>'}</section>`}catch(e){$('main').innerHTML=`<div class="msg err">${esc(e.message)}</div>`}}
+async function receivePO(id){try{await api('PATCH',`/purchase-orders/${id}/receive`,{});purchasing()}catch(e){alert(e.message)}}
+// ===================== BI & AI analytics (owner: Bakhramov Abdulaziz) =====================
+// Charts are plain SVG (no external library, works offline). Category colour follows the category
+// on every chart; status colours (warning/critical) are only used for stock state and always carry a label.
+const CAT_ORDER=['Accessories','Bottoms','Hoodie','Kids','Outerwear','T-shirt'];
+const catColor=c=>{const i=CAT_ORDER.indexOf(c);return i<0?'#9c9c9c':`var(--cat-${i+1})`};
+const kzt=n=>n==null?'—':fmt(Math.round(n))+' ₸';
+const short=n=>{n=Number(n);const a=Math.abs(n);return a>=1e9?(n/1e9).toFixed(1)+'B':a>=1e6?(n/1e6).toFixed(a>=1e7?0:1)+'M':a>=1e3?(n/1e3).toFixed(a>=1e4?0:1)+'K':String(Math.round(n))};
+const pct=v=>v==null?'—':(v>0?'+':'')+v+'%';
+const BI={period:'all',metric:'revenue',data:null,fcCat:'Total',fc:null};
+function vizTip(){let t=$('vizTip');if(!t){t=document.createElement('div');t.id='vizTip';t.className='viz-tip';t.setAttribute('aria-hidden','true');document.body.appendChild(t)}return t}
+function showTip(e,html){const t=vizTip();t.innerHTML=html;t.classList.add('show');t.style.left=Math.max(8,Math.min(e.clientX+14,innerWidth-t.offsetWidth-8))+'px';t.style.top=Math.max(8,Math.min(e.clientY+14,innerHeight-t.offsetHeight-8))+'px'}
+function hideTip(){const t=$('vizTip');if(t)t.classList.remove('show')}
+const tipHtml=(title,rows)=>`<b>${esc(title)}</b>`+rows.map(([k,v])=>`<div class="row"><span>${esc(k)}</span><span>${esc(v)}</span></div>`).join('');
+function bindTips(root,tips){if(!root)return;root.querySelectorAll('[data-tip]').forEach(el=>{const i=+el.dataset.tip;
+  el.addEventListener('mousemove',e=>{showTip(e,tips[i]);root.classList.add('dim');root.querySelectorAll('.mark.on').forEach(m=>m.classList.remove('on'));root.querySelectorAll(`[data-mark="${i}"]`).forEach(m=>m.classList.add('on'))});
+  el.addEventListener('mouseleave',()=>{hideTip();root.classList.remove('dim');root.querySelectorAll('.mark.on').forEach(m=>m.classList.remove('on'))})})}
+function niceTicks(max,n=4){if(!(max>0))return[0,1];const raw=max/n,p=10**Math.floor(Math.log10(raw)),step=[1,2,2.5,5,10].find(k=>k*p>=raw)*p,t=[];for(let v=0;v<max+step*.999;v+=step)t.push(+v.toFixed(6));return t}
+function barTop(x,y,w,h,r){if(h<=0)return'';r=Math.min(r,h,w/2);return`M${x},${y+h}V${y+r}Q${x},${y} ${x+r},${y}H${x+w-r}Q${x+w},${y} ${x+w},${y+r}V${y+h}Z`}
+function barRight(x,y,w,h,r){if(w<=0)return'';r=Math.min(r,w,h/2);return`M${x},${y}H${x+w-r}Q${x+w},${y} ${x+w},${y+r}V${y+h-r}Q${x+w},${y+h} ${x+w-r},${y+h}H${x}Z`}
+function dataTable(head,rows){return`<details class="data-table"><summary>Show data table</summary><div class="scroll"><table><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table></div></details>`}
+
+// Vertical columns: one series over time.
+function columnChart(items,{value,label,color='var(--cat-1)',tick=short,valueText=tick,aria}){
+  const W=640,H=240,m={l:48,r:10,t:18,b:28},iw=W-m.l-m.r,ih=H-m.t-m.b,ticks=niceTicks(Math.max(0,...items.map(value))),top=ticks[ticks.length-1]||1;
+  const bw=iw/Math.max(1,items.length),w=Math.max(2,Math.min(36,bw-4)),y=v=>m.t+ih-v/top*ih,every=Math.ceil(items.length/12);
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}">`;
+  ticks.forEach(t=>s+=`<line class="gridline" x1="${m.l}" x2="${W-m.r}" y1="${y(t)}" y2="${y(t)}"/><text x="${m.l-6}" y="${y(t)+4}" text-anchor="end">${tick(t)}</text>`);
+  items.forEach((d,i)=>{const x=m.l+i*bw+(bw-w)/2,v=value(d);
+    s+=`<path class="mark" data-mark="${i}" d="${barTop(x,y(v),w,y(0)-y(v),4)}" fill="${color}"/>`;
+    if(i%every===0||(i===items.length-1&&i%every>=every/2))s+=`<text x="${x+w/2}" y="${H-9}" text-anchor="middle">${esc(label(d))}</text>`;
+    if(i===items.length-1)s+=`<text class="vlabel" x="${x+w/2}" y="${y(v)-5}" text-anchor="middle">${esc(valueText(v))}</text>`;
+    s+=`<rect class="hit" data-tip="${i}" x="${m.l+i*bw}" y="${m.t}" width="${bw}" height="${ih}"/>`});
+  return s+`<line class="baseline" x1="${m.l}" x2="${W-m.r}" y1="${y(0)}" y2="${y(0)}"/></svg>`}
+
+// Horizontal ranked bars.
+function hbarChart(items,{value,label,color,valueText,labelW=150,aria,W=640}){
+  const row=26,H=items.length*row+6,iw=W-labelW-82,max=Math.max(1,...items.map(value));
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}">`;
+  items.forEach((d,i)=>{const y=3+i*row,w=Math.max(2,value(d)/max*iw);
+    s+=`<text x="${labelW-8}" y="${y+row/2+4}" text-anchor="end">${esc(label(d))}</text>`;
+    s+=`<path class="mark" data-mark="${i}" d="${barRight(labelW,y+5,w,row-10,4)}" fill="${color(d)}"/>`;
+    s+=`<text class="vlabel" x="${labelW+w+6}" y="${y+row/2+4}">${esc(valueText(d))}</text>`;
+    s+=`<rect class="hit" data-tip="${i}" x="0" y="${y}" width="${W}" height="${row}"/>`});
+  return s+`<line class="baseline" x1="${labelW}" x2="${labelW}" y1="0" y2="${H}"/></svg>`}
+
+// Horizontal stacked bars for stock state: empty (critical) + low but not empty (warning). 2px surface gap between segments.
+function stockPressureChart(items,{label,aria}){
+  const W=640,row=26,labelW=150,H=items.length*row+6,iw=W-labelW-70,max=Math.max(1,...items.map(d=>d.low_positions));
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}">`;
+  items.forEach((d,i)=>{const y=3+i*row,z=d.zero_positions||0,l=d.low_positions-z,wz=z/max*iw,wl=l/max*iw;
+    s+=`<text x="${labelW-8}" y="${y+row/2+4}" text-anchor="end">${esc(label(d))}</text>`;
+    if(wz>0)s+=`<rect class="mark" data-mark="${i}" x="${labelW}" y="${y+5}" width="${Math.max(1,wz-(wl>0?2:0))}" height="${row-10}" fill="var(--st-critical)"/>`;
+    if(wl>0)s+=`<path class="mark" data-mark="${i}" d="${barRight(labelW+wz,y+5,wl,row-10,4)}" fill="var(--st-warning)"/>`;
+    s+=`<text class="vlabel" x="${labelW+wz+wl+6}" y="${y+row/2+4}">${d.low_positions}</text>`;
+    s+=`<rect class="hit" data-tip="${i}" x="0" y="${y}" width="${W}" height="${row}"/>`});
+  return s+`<line class="baseline" x1="${labelW}" x2="${labelW}" y1="0" y2="${H}"/></svg>`}
+
 function stopDashboardLiveRefresh(){
-  if(dashboardRefreshTimer!==null){clearInterval(dashboardRefreshTimer);dashboardRefreshTimer=null;}
+  if(dashboardRefreshTimer!==null){clearInterval(dashboardRefreshTimer);clearTimeout(dashboardRefreshTimer);dashboardRefreshTimer=null;}
 }
 function startDashboardLiveRefresh(){
   stopDashboardLiveRefresh();
   dashboardRefreshTimer=setInterval(async()=>{
-    if(!$('livePaidSales')){stopDashboardLiveRefresh();return;}
+    if(!$('biLive')){stopDashboardLiveRefresh();return;}
     try{
-      const erp=await api('GET','/erp/summary');
+      const [d,erp]=await Promise.all([api('GET','/bi/dashboard?period='+BI.period),api('GET','/erp/summary')]);
+      if(!$('biLive'))return;
+      if(!BI.data||d.data_version!==BI.data.data_version||JSON.stringify(d.kpis)!==JSON.stringify(BI.data.kpis)){
+        const before=BI.data;renderBI(d);
+        if(before)d.kpis.forEach(k=>{const old=before.kpis.find(x=>x.key===k.key);if(old&&old.value!==k.value)$('kpi_'+k.key)?.classList.add('flash')});
+      }
+      $('biUpdated').textContent='Live · checked '+new Date().toLocaleTimeString();
       if($('livePaidSales'))$('livePaidSales').textContent=fmt(erp.paid_sales_total)+' ₸';
       if($('livePendingValue'))$('livePendingValue').textContent=fmt(erp.pending_checkout_value)+' ₸';
       if($('liveUnitsOnHand'))$('liveUnitsOnHand').textContent=fmt(erp.units_on_hand);
@@ -231,44 +300,162 @@ function startDashboardLiveRefresh(){
     }catch(error){/* Keep the last successful dashboard values during temporary network errors. */}
   },10000);
 }
+function kpiValue(k){return k.unit==='KZT'?kzt(k.value):fmt(k.value)}
+function renderBI(d){
+  BI.data=d;const gran=d.trend_granularity;
+  const metricDef={revenue:['Revenue',x=>x.revenue,kzt],orders:['Orders',x=>x.orders,fmt],aov:['Average order value',x=>x.aov,kzt]}[BI.metric];
+  const lab=x=>gran==='month'?x.bucket.slice(2):x.bucket.slice(5);
+  const trendTips=d.trend.map(x=>tipHtml((gran==='month'?'Month ':'Week of ')+x.bucket,[['Revenue',kzt(x.revenue)],['Orders',fmt(x.orders)],['Avg order value',kzt(x.aov)],['Online revenue',kzt(x.online_revenue)]]));
+  const top=d.products.slice(0,10),cats=[...new Set(top.map(p=>p.category))].sort((a,b)=>CAT_ORDER.indexOf(a)-CAT_ORDER.indexOf(b));
+  const prodTips=top.map(p=>tipHtml(p.product,[['Category',p.category],['Revenue',kzt(p.revenue)],['Units sold',fmt(p.units)],['Orders',fmt(p.orders)],['Share of line revenue',p.share_pct+'%']]));
+  const catTips=d.categories.map(c=>tipHtml(c.category,[['Revenue',kzt(c.revenue)],['Units',fmt(c.units)],['Share',c.share_pct+'%']]));
+  const storeTips=d.inventory_stores.map(s=>tipHtml(s.store,[['City',s.city],['Low positions',fmt(s.low_positions)],['of which empty',fmt(s.zero_positions)],['Positions tracked',fmt(s.positions)]]));
+  $('biLive').innerHTML=`
+    <section class="kpis" aria-label="Four management KPIs">${d.kpis.map(k=>`<div class="kpi" id="kpi_${k.key}"><span>${esc(k.label)}</span><strong>${kpiValue(k)}</strong>
+      <span class="delta ${k.change_pct>0?'up':k.change_pct<0?'down':''}">${k.change_pct==null?esc(k.context):(k.change_pct>0?'▲ ':'▼ ')+esc(k.context)}</span>
+      <div class="decision"><b>Decision:</b> ${esc(k.decision)}</div><div class="formula">${esc(k.formula)}</div></div>`).join('')}</section>
+    <p class="footnote">Sales pipeline in this window: ${fmt(d.pipeline.pending_orders||0)} unpaid checkouts (${kzt(d.pipeline.pending_value)}), ${fmt(d.pipeline.open_orders||0)} orders in fulfilment, ${fmt(d.pipeline.cancelled_orders||0)} cancelled. Window ${esc(d.start)} → ${esc(d.end_exclusive)} (exclusive).</p>
+    <div class="bi-grid" style="margin-top:1rem">
+      <section class="card viz" id="vizTrend"><div class="viz-head"><h2>Sales trend · ${gran==='month'?'monthly':'weekly'}</h2>
+        <div class="segmented" role="group" aria-label="Trend measure">${[['revenue','Revenue'],['orders','Orders'],['aov','AOV']].map(([k,n])=>`<button type="button" aria-pressed="${BI.metric===k}" onclick="BI.metric='${k}';renderBI(BI.data)">${n}</button>`).join('')}</div></div>
+        ${d.trend.length?columnChart(d.trend,{value:metricDef[1],label:lab,tick:BI.metric==='orders'?fmt:short,valueText:metricDef[2],aria:metricDef[0]+' by '+gran}):'<p class="muted">No completed sales in this window.</p>'}
+        <p class="footnote">Use it to spot seasonality (winter peak for hoodies) and check whether promotions changed revenue, order count or basket size.</p>
+        ${dataTable([gran==='month'?'Month':'Week of','Revenue (KZT)','Orders','AOV (KZT)','Online revenue (KZT)'],d.trend.map(x=>[x.bucket,fmt(x.revenue),fmt(x.orders),fmt(x.aov),fmt(x.online_revenue)]))}</section>
+      <section class="card viz" id="vizCats"><div class="viz-head"><h2>Revenue by category</h2></div>
+        ${hbarChart(d.categories,{value:c=>c.revenue,label:c=>c.category,color:c=>catColor(c.category),valueText:c=>c.share_pct+'%',labelW:110,W:460,aria:'Revenue share by category'})}
+        <p class="footnote">Category share guides buying budgets and shelf space.</p>
+        ${dataTable(['Category','Revenue (KZT)','Units','Share'],d.categories.map(c=>[c.category,fmt(c.revenue),fmt(c.units),c.share_pct+'%']))}</section>
+    </div>
+    <section class="card viz" id="vizProducts" style="margin-top:1rem"><div class="viz-head"><h2>Product performance · top 10 by revenue</h2></div>
+      <div class="legend">${cats.map(c=>`<span><i style="background:${catColor(c)}"></i>${esc(c)}</span>`).join('')}</div>
+      ${hbarChart(top,{value:p=>p.revenue,label:p=>p.product,color:p=>catColor(p.category),valueText:p=>short(p.revenue)+' ₸',W:1100,labelW:170,aria:'Top 10 products by revenue'})}
+      <p class="footnote">Best sellers deserve priority stock and visibility; products at the bottom of the full table are candidates for promotion or range review.</p>
+      ${dataTable(['#','Product','Category','Revenue (KZT)','Units','Orders','Share'],d.products.map((p,i)=>[i+1,p.product,p.category,fmt(p.revenue),fmt(p.units),fmt(p.orders),p.share_pct+'%']))}</section>
+    <div class="bi-grid">
+      <section class="card viz" id="vizStores"><div class="viz-head"><h2>Inventory pressure by store</h2></div>
+        <div class="legend"><span><i style="background:var(--st-critical)"></i>Empty (0 units)</span><span><i style="background:var(--st-warning)"></i>Low (at or below minimum)</span></div>
+        ${stockPressureChart(d.inventory_stores,{label:s=>s.store,aria:'Low and empty stock positions by store'})}
+        ${dataTable(['Store','City','Low positions','Empty','Positions'],d.inventory_stores.map(s=>[s.store,s.city,s.low_positions,s.zero_positions,s.positions]))}</section>
+      <section class="card"><div class="viz-head"><h2>Replenish first</h2><button class="small" onclick="show('lowstock')">Open low-stock list →</button></div>
+        <div class="scroll"><table><tr><th>Product</th><th>Low</th><th>Empty</th><th>On hand</th><th>Suggested units</th></tr>${d.inventory_products.map(p=>`<tr><td>${esc(p.product)}<span class="muted">${esc(p.category)}</span></td><td>${p.low_positions}</td><td>${p.zero_positions?`<span class="tag red">● ${p.zero_positions}</span>`:'0'}</td><td>${fmt(p.on_hand)}</td><td>${fmt(p.suggested_units)}</td></tr>`).join('')}</table></div>
+        <p class="footnote">Ranked by empty positions, then low positions. Suggested units use the same rule as the low-stock list: max(2 × minimum − stock, minimum).</p></section>
+    </div>
+    <p class="footnote">${d.notes.map(esc).join(' ')}</p>`;
+  bindTips($('vizTrend'),trendTips);bindTips($('vizProducts'),prodTips);bindTips($('vizCats'),catTips);bindTips($('vizStores'),storeTips);
+}
+async function setBIPeriod(p){BI.period=p;document.querySelectorAll('#biPeriod button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.p===p)));try{renderBI(await api('GET','/bi/dashboard?period='+p))}catch(e){msg('biLive',e.message,'err')}}
 async function dash(){
   try{
-    const [k,erp,movements]=await Promise.all([
-      api('GET','/kpis'),api('GET','/erp/summary'),api('GET','/inventory/movements?limit=12')
+    const [d,k,erp,movements]=await Promise.all([
+      api('GET','/bi/dashboard?period='+BI.period),api('GET','/kpis'),api('GET','/erp/summary'),api('GET','/inventory/movements?limit=12')
     ]);
     $('main').innerHTML=`
-      <section class="card"><h2>ERP · live operational totals</h2>
+      <section class="card"><div class="viz-head"><div><h2>Management dashboard</h2><p class="sub">Four KPIs calculated from the shared SQLite database. They refresh every 10 seconds, so a new paid order, a cancellation or a stock change appears without reloading.</p></div>
+        <div style="display:grid;gap:.4rem;justify-items:end"><div class="segmented" id="biPeriod" role="group" aria-label="Reporting period">${[['all','All time'],['12m','12 months'],['90d','90 days'],['30d','30 days']].map(([p,n])=>`<button type="button" data-p="${p}" aria-pressed="${BI.period===p}" onclick="setBIPeriod('${p}')">${n}</button>`).join('')}</div>
+        <span class="live-dot" id="biUpdated" aria-live="polite">Live · checked ${new Date().toLocaleTimeString()}</span></div></div></section>
+      <div id="biLive"></div>
+      <section class="card" style="margin-top:1rem"><h2>ERP · live operational totals</h2>
         <p class="sub">These totals refresh from the shared database and include current-day transactions.</p>
         <div class="kpis">
-          <div class="kpi"><strong id="livePaidSales" aria-live="polite">${fmt(erp.paid_sales_total)} ₸</strong><span>Paid sales · all time</span><div class="decision">Decision: monitor realized paid order value.</div></div>
+          <div class="kpi"><strong id="livePaidSales">${fmt(erp.paid_sales_total)} ₸</strong><span>Paid sales · all time</span><div class="decision">Decision: monitor realized paid order value.</div></div>
           <div class="kpi"><strong id="livePendingValue">${fmt(erp.pending_checkout_value)} ₸</strong><span>Pending checkout value</span><div class="decision">Decision: follow up unpaid customer orders.</div></div>
           <div class="kpi"><strong id="liveUnitsOnHand">${fmt(erp.units_on_hand)}</strong><span>Units on hand</span><div class="decision">Decision: balance replenishment across stores.</div></div>
           <div class="kpi"><strong id="liveLowStockRows">${erp.low_stock_rows}</strong><span>Low-stock inventory rows</span><div class="decision">Decision: prioritize purchase orders.</div></div>
         </div>
         <p class="footnote">Stock retail value estimate: <span id="liveRetailStockValue">${fmt(erp.retail_stock_value)}</span> ₸. This uses catalogue retail prices, not supplier cost.</p>
       </section>
-      <section class="kpis">
+      <section class="card"><h2>Operational KPIs · ${esc(k.period)}</h2><p class="sub">Delivered orders in the fixed annual reporting period used in the written analysis.</p>
+      <div class="kpis">
         <div class="kpi"><strong>${k.online_share}%</strong><span>Online share of delivered revenue</span><div class="decision">Decision: invest in online conversion if below ${k.target}% target.</div></div>
         <div class="kpi"><strong>${k.avg_hours} h</strong><span>Average online time to shipment</span><div class="decision">Decision: review staffing and fulfilment bottlenecks.</div></div>
         <div class="kpi"><strong>${k.stockout_rate}%</strong><span>Inventory rows at zero stock</span><div class="decision">Decision: prioritize replenishment for stockout locations.</div></div>
         <div class="kpi"><strong>${k.return_rate}%</strong><span>Return rate (order-item lines)</span><div class="decision">Decision: investigate sizing and product-quality issues.</div></div>
         <div class="kpi"><strong>${k.repeat_rate}%</strong><span>Repeat customer rate</span><div class="decision">Decision: target retention campaigns at one-time buyers.</div></div>
         <div class="kpi"><strong>${k.open_online_orders}</strong><span>Open online orders</span><div class="decision">Decision: balance staff workload across stores.</div></div>
-      </section>
-      <section class="card" style="margin-top:15px"><h2>Online revenue share by month · ${esc(k.period)}</h2>${k.months.map(m=>`<div class="bar"><b style="width:65px">${m.month}</b><div class="track"><div class="fill" style="width:${Math.max(0,Math.min(100,m.share/Math.max(k.target,25)*100))}%"></div></div><span>${m.share}%</span></div>`).join('')}<p class="footnote">Historical BI KPIs use delivered orders in the selected reporting period. Return Rate = returned delivered order-item lines / all delivered order-item lines.</p></section>
-      <section class="card"><h2>Top products by delivered revenue</h2><div class="scroll"><table><tr><th>Product</th><th>Revenue (KZT)</th></tr>${k.top_products.map(x=>`<tr><td>${esc(x.product)}</td><td>${fmt(x.revenue)}</td></tr>`).join('')}</table></div></section>
-      <section class="card"><h2>Stores with inventory pressure</h2><div class="scroll"><table><tr><th>Store</th><th>City</th><th>Low-stock variants</th><th>Out of stock</th></tr>${k.worst_stores.map(x=>`<tr><td>${esc(x.store)}</td><td>${esc(x.city)}</td><td>${x.low}</td><td>${x.zero}</td></tr>`).join('')}</table></div></section>
+      </div>
+      <h3 style="margin-top:1rem">Online revenue share by month</h3>${k.months.map(m=>`<div class="bar"><b style="width:65px">${m.month}</b><div class="track"><div class="fill" style="width:${Math.max(0,Math.min(100,m.share/Math.max(k.target,25)*100))}%"></div></div><span>${m.share}%</span></div>`).join('')}<p class="footnote">Return Rate = returned delivered order-item lines / all delivered order-item lines.</p></section>
       <section class="card"><h2>Inventory movement ledger · latest 12</h2><p class="sub">Every stock change is recorded with its before/after quantity and business reference.</p><div class="scroll"><table><tr><th>Date</th><th>Movement</th><th>Product</th><th>Store</th><th>Change</th><th>Stock</th><th>Reference</th></tr>${movements.map(m=>`<tr><td>${esc(m.created_at)}</td><td>${esc(m.movement_type.replaceAll('_',' '))}</td><td>${esc(m.product)} · ${esc(m.size)} / ${esc(m.colour)}</td><td>${esc(m.store)}</td><td>${m.quantity_delta>0?'+':''}${m.quantity_delta}</td><td>${m.stock_before} → ${m.stock_after}</td><td>${esc(m.reference_type)} #${m.reference_id??'—'}</td></tr>`).join('')}</table></div><button onclick="makeBackup()">Create database backup</button><div id="backupmsg"></div></section>`;
+    renderBI(d);
     startDashboardLiveRefresh();
   }catch(e){$('main').innerHTML=`<div class="msg err">${esc(e.message)}</div>`}
 }
-async function makeBackup(){try{const r=await api('POST','/backup');msg('backupmsg','Backup saved: '+r.file,'ok')}catch(e){msg('backupmsg',e.message,'err')}}
-async function crm(){try{const d=await api('GET','/crm/segments');$('main').innerHTML=`<section class="card"><h2>CRM · customer segmentation</h2><p class="sub">Segments are calculated from delivered order history. VIP customers automatically receive the active promotion on their next order.</p><div class="kpis"><div class="kpi"><strong>${d.summary.VIP||0}</strong><span>VIP · 3+ delivered orders</span></div><div class="kpi"><strong>${d.summary.Regular||0}</strong><span>Regular · 2 delivered orders</span></div><div class="kpi"><strong>${d.summary.New||0}</strong><span>New · 0–1 delivered orders</span></div><div class="kpi"><strong>${d.promotion.discount_pct}%</strong><span>${esc(d.promotion.code)} · ${esc(d.promotion.segment)} promotion</span></div></div><div class="scroll" style="margin-top:14px"><table><tr><th>Customer</th><th>City</th><th>Delivered orders</th><th>Lifetime value</th><th>Segment</th><th>History</th></tr>${d.customers.map(x=>`<tr><td>${esc(x.name)}<span class="muted">${esc(x.phone)}</span></td><td>${esc(x.city)}</td><td>${x.delivered_orders}</td><td>${fmt(x.lifetime_value)} KZT</td><td>${statusTag(x.segment)}</td><td><button class="small" data-n="${esc(x.name)}" onclick="history(${x.customer_id},this.dataset.n)">View</button></td></tr>`).join('')}</table></div><div id="historybox"></div></section>`}catch(e){$('main').innerHTML=`<div class="msg err">${esc(e.message)}</div>`}}
-async function history(id,name){try{const r=await api('GET',`/customers/${id}/history`);$('historybox').innerHTML=`<div class="card"><h3>Order history · ${esc(name)}</h3><div class="scroll"><table><tr><th>Order</th><th>Date</th><th>Items</th><th>Status</th><th>Total</th><th>Promotion</th></tr>${r.map(x=>`<tr><td>#${x.order_id}</td><td>${x.created_at}</td><td>${esc(x.items)}</td><td>${statusTag(x.status)}</td><td>${fmt(x.total)} KZT</td><td>${esc(x.promo_code||'—')}</td></tr>`).join('')}</table></div></div>`}catch(e){$('historybox').textContent=e.message}}
-async function suppliers(){try{const r=await api('GET','/suppliers');$('main').innerHTML=`<section class="card"><h2>Supplier directory</h2><p class="sub">Supplier lead times are used to estimate purchase-order delivery dates. Contact details are demo placeholders.</p><div class="scroll"><table><tr><th>Supplier</th><th>City</th><th>Delivery lead time</th><th>Products supplied</th><th>Contact (demo)</th></tr>${r.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.city)}</td><td>${x.delivery_days} days</td><td>${x.product_count}</td><td>${esc(x.contact)}</td></tr>`).join('')}</table></div></section>`}catch(e){$('main').innerHTML=`<div class="msg err">${esc(e.message)}</div>`}}
-async function purchasing(){try{const r=await api('GET','/purchase-orders');$('main').innerHTML=`<section class="card"><h2>Purchase orders and goods receipt</h2><p class="sub">Receiving an order increases the selected store's inventory automatically.</p><div class="scroll"><table><tr><th>PO</th><th>Supplier</th><th>Store</th><th>Product / variant</th><th>Qty</th><th>Expected</th><th>Status</th><th>Action</th></tr>${r.map(x=>`<tr><td>#${x.purchase_order_id}</td><td>${esc(x.supplier)}</td><td>${esc(x.store)}</td><td>${esc(x.product)} ${esc(x.size)} / ${esc(x.colour)}</td><td>${x.quantity}</td><td>${x.expected_at}</td><td>${statusTag(x.status)}</td><td>${x.status==='ordered'?`<button class="small primary" onclick="receivePO(${x.purchase_order_id})">Receive goods</button>`:'—'}</td></tr>`).join('')}</table></div>${r.length?'':'<p class="muted">No purchase orders yet. Use Low stock → Create PO to start replenishment.</p>'}</section>`}catch(e){$('main').innerHTML=`<div class="msg err">${esc(e.message)}</div>`}}
-async function receivePO(id){try{await api('PATCH',`/purchase-orders/${id}/receive`,{});purchasing()}catch(e){alert(e.message)}}
-async function ai(){try{const d=await api('GET','/ai/forecast');const cats=[...new Set(d.forecast.map(x=>x.category))];$('main').innerHTML=`<section class="card"><h2>AI-assisted demand forecast</h2><p class="sub">${esc(d.model)} · trained on ${d.training_weeks} weeks of historical demand · 4-week horizon</p><div class="msg warn">${esc(d.note)}</div><div class="scroll" style="margin-top:12px"><table><tr><th>Category</th><th>Week +1</th><th>Week +2</th><th>Week +3</th><th>Week +4</th></tr>${cats.map(cat=>`<tr><td><b>${esc(cat)}</b></td>${[1,2,3,4].map(h=>`<td>${fmt(d.forecast.find(x=>x.category===cat&&x.horizon_week===h)?.forecast_units)} units</td>`).join('')}</tr>`).join('')}</table></div><h3 style="margin-top:18px">Model validation</h3><div class="grid three"><div class="kpi"><strong>${d.metrics.mae_model??'—'}</strong><span>Model MAE</span></div><div class="kpi"><strong>${d.metrics.mae_naive??'—'}</strong><span>Naive baseline MAE</span></div><div class="kpi"><strong>${d.metrics.improvement??'—'}%</strong><span>Improvement vs naive</span></div></div><p class="footnote">Business use: compare the forecast with current stock, then create replenishment orders before seasonal demand peaks.</p></section>`}catch(e){$('main').innerHTML=`<div class="msg err">${esc(e.message)}</div>`}}
+
+// ---------- AI forecast ----------
+// History (actual) + forecast with an 80% band, one shared y-axis, crosshair tooltip per week.
+function forecastChart(hist,fc,aria){
+  const W=1100,H=330,m={l:50,r:14,t:18,b:30},iw=W-m.l-m.r,ih=H-m.t-m.b,n=hist.length+fc.length;
+  const ticks=niceTicks(Math.max(...hist.map(h=>h.units),...fc.map(f=>f.upper80))),top=ticks[ticks.length-1]||1;
+  const x=i=>m.l+(n===1?iw/2:i/(n-1)*iw),y=v=>m.t+ih-v/top*ih,step=n>1?iw/(n-1):iw;
+  const path=pts=>pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+','+p[1].toFixed(1)).join('');
+  const hp=hist.map((h,i)=>[x(i),y(h.units)]),last=hist.length-1;
+  const fp=[[x(last),y(hist[last].units)],...fc.map((f,j)=>[x(hist.length+j),y(f.forecast_units)])];
+  const band=[[x(last),y(hist[last].units)],...fc.map((f,j)=>[x(hist.length+j),y(f.upper80)])].concat([...fc].reverse().map((f,j)=>[x(n-1-j),y(f.lower80)]),[[x(last),y(hist[last].units)]]);
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}">`;
+  ticks.forEach(t=>s+=`<line class="gridline" x1="${m.l}" x2="${W-m.r}" y1="${y(t)}" y2="${y(t)}"/><text x="${m.l-6}" y="${y(t)+4}" text-anchor="end">${fmt(t)}</text>`);
+  s+=`<rect x="${x(hist.length)-step/2}" y="${m.t}" width="${W-m.r-x(hist.length)+step/2}" height="${ih}" fill="rgba(231,102,36,.06)"/>`;
+  s+=`<text x="${x(hist.length)-step/2+6}" y="${m.t+11}">Forecast →</text>`;
+  s+=`<path d="${path(band)}Z" fill="var(--cat-2)" opacity=".22"/>`;
+  s+=`<path d="${path(hp)}" fill="none" stroke="var(--cat-1)" stroke-width="2" stroke-linejoin="round"/>`;
+  s+=`<path d="${path(fp)}" fill="none" stroke="var(--cat-2)" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round"/>`;
+  fc.forEach((f,j)=>s+=`<circle class="mark" data-mark="${hist.length+j}" cx="${x(hist.length+j)}" cy="${y(f.forecast_units)}" r="4.5" fill="var(--cat-2)" stroke="#1E1B26" stroke-width="2"/>`);
+  s+=`<text class="vlabel" x="${x(n-1)}" y="${y(fc[fc.length-1].upper80)-6}" text-anchor="end">${fmt(fc[fc.length-1].forecast_units)} units</text>`;
+  const every=Math.ceil(n/9);
+  [...hist.map(h=>h.week),...fc.map(f=>f.week_start)].forEach((w,i)=>{if(i%every===0||(i===n-1&&i%every>=every/2))s+=`<text x="${x(i)}" y="${H-10}" text-anchor="middle">${w.slice(5)}</text>`});
+  for(let i=0;i<n;i++)s+=`<line class="mark" data-mark="${i}" x1="${x(i)}" x2="${x(i)}" y1="${m.t}" y2="${m.t+ih}" stroke="#474747" opacity="0"/><rect class="hit" data-tip="${i}" x="${x(i)-step/2}" y="${m.t}" width="${step}" height="${ih}"/>`;
+  return s+`<line class="baseline" x1="${m.l}" x2="${W-m.r}" y1="${y(0)}" y2="${y(0)}"/></svg>`}
+function renderForecastChart(){
+  const d=BI.fc,c=BI.fcCat;
+  const hist=d.history.slice(-16).map(h=>({week:h.week_start,units:c==='Total'?d.categories_hist.reduce((a,k)=>a+(h[k]||0),0):(h[c]||0)}));
+  const fc=c==='Total'?d.total:d.forecast.filter(f=>f.category===c);
+  const tips=[...hist.map(h=>tipHtml('Week of '+h.week,[['Actual units',fmt(h.units)]])),...fc.map(f=>tipHtml('Forecast · week of '+f.week_start,[['Forecast',fmt(f.forecast_units)+' units'],['80% range',fmt(f.lower80)+' – '+fmt(f.upper80)],['Same week last year',fmt(f.same_week_last_year)]]))];
+  $('fcChart').innerHTML=forecastChart(hist,fc,`${c} weekly units: last 16 weeks and 4-week forecast`);
+  document.querySelectorAll('#fcCats button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.c===c)));
+  $('fcChart').querySelectorAll('[data-tip]').forEach(el=>{const i=+el.dataset.tip;el.addEventListener('mousemove',e=>{showTip(e,tips[i]);$('fcChart').querySelectorAll('line.mark').forEach(l=>l.setAttribute('opacity',l.dataset.mark==i?'1':'0'))});el.addEventListener('mouseleave',()=>{hideTip();$('fcChart').querySelectorAll('line.mark').forEach(l=>l.setAttribute('opacity','0'))})});
+}
+function actionTag(a){const cls={'Reorder now':'red','Prepare extra stock':'amber','Slow purchasing':'','Maintain plan':'green','No forecast':''}[a]??'';const icon={'Reorder now':'!','Prepare extra stock':'▲','Slow purchasing':'▼','Maintain plan':'✓','No forecast':'?'}[a]??'';return`<span class="tag ${cls} action-tag">${icon} ${esc(a)}</span>`}
+async function ai(){try{
+  const d=await api('GET','/ai/forecast');d.categories_hist=[...new Set(d.forecast.map(x=>x.category))];BI.fc=d;
+  const cats=d.categories_hist,m=d.metrics,t4=d.total.reduce((a,x)=>a+x.forecast_units,0);
+  const last4=d.history.slice(-4).reduce((a,h)=>a+cats.reduce((s,k)=>s+(h[k]||0),0),0),chg=last4?Math.round(1000*(t4-last4)/last4)/10:null;
+  const recs=d.recommendations.filter(r=>r.forecast_4w!=null),rising=recs.filter(r=>r.trend_pct>=10).sort((a,b)=>b.trend_pct-a.trend_pct);
+  const headline=rising.length?`Prepare additional inventory for ${rising.map(r=>`${r.category} (${pct(r.trend_pct)})`).join(', ')} before the expected increase in demand, starting with the low and empty store positions.`:'No category shows a strong rise. Keep the current purchasing plan and replenish only the low store positions.';
+  $('main').innerHTML=`<section class="card"><h2>AI demand forecast · next 4 weeks</h2>
+    <p class="sub">${esc(d.model)} trained on ${d.training_weeks} complete weeks of order history from the shared database (data through ${esc(d.data_through)}). Model trained ${esc(d.trained_at)}. It retrains automatically when order data change.</p>
+    <div class="decision-banner"><p><b>Business recommendation:</b> ${esc(headline)}</p><button class="small primary" onclick="show('lowstock')">Create purchase orders →</button></div>
+    <div class="kpis"><div class="kpi"><span>Forecast · next 4 weeks</span><strong>${fmt(t4)} units</strong><div class="decision">${chg==null?'':`${pct(chg)} vs the last 4 weeks (${fmt(last4)} units)`}</div></div>
+      <div class="kpi"><span>Week +1 range (80%)</span><strong>${fmt(d.total[0].lower80)}–${fmt(d.total[0].upper80)}</strong><div class="decision">Plan stock for the upper end of the range for key items.</div></div>
+      <div class="kpi"><span>Error vs naive guess</span><strong>${m.improvement_h1_4}% lower</strong><div class="decision">Average over 1–4 weeks ahead on the 8-week hold-out.</div></div>
+      <div class="kpi"><span>Typical error (WAPE)</span><strong>${m.wape_model_h1_4}%</strong><div class="decision">Share of units the forecast misses on average.</div></div></div>
+    <div class="msg warn">${esc(d.note)}</div></section>
+  <section class="card viz"><div class="viz-head"><h2>Weekly demand · actual and forecast</h2>
+    <div class="segmented" id="fcCats" role="group" aria-label="Category">${['Total',...cats].map(c=>`<button type="button" data-c="${esc(c)}" aria-pressed="false" onclick="BI.fcCat=this.dataset.c;renderForecastChart()">${esc(c)}</button>`).join('')}</div></div>
+    <div class="legend"><span><i class="line" style="background:var(--cat-1)"></i>Actual units</span><span><i class="line" style="background:var(--cat-2)"></i>Forecast</span><span><i class="band" style="background:var(--cat-2)"></i>80% range</span></div>
+    <div id="fcChart"></div>
+    <div class="scroll" style="margin-top:.8rem"><table><tr><th>Category</th>${d.total.map((w,i)=>`<th>Week +${i+1}<span class="muted">${esc(w.week_start)}</span></th>`).join('')}<th>4 weeks</th></tr>
+      ${cats.map(cat=>{const r=d.forecast.filter(x=>x.category===cat);return`<tr><td><b>${esc(cat)}</b></td>${r.map(x=>`<td>${fmt(x.forecast_units)}<span class="muted">${fmt(x.lower80)}–${fmt(x.upper80)}</span></td>`).join('')}<td><b>${fmt(r.reduce((a,x)=>a+x.forecast_units,0))}</b></td></tr>`}).join('')}
+      <tr><td><b>Total</b></td>${d.total.map(x=>`<td><b>${fmt(x.forecast_units)}</b><span class="muted">${fmt(x.lower80)}–${fmt(x.upper80)}</span></td>`).join('')}<td><b>${fmt(t4)}</b></td></tr></table></div>
+    ${d.excluded_recent_weeks.length?`<p class="footnote">Excluded incomplete week(s): ${d.excluded_recent_weeks.map(esc).join(', ')}. The synthetic history ends before today, so the latest partial week would look like a sales collapse.</p>`:''}</section>
+  <section class="card"><h2>Purchasing plan by category</h2><p class="sub">The forecast is compared with live stock, minimum stock levels and open purchase orders.</p>
+    <div class="scroll"><table><tr><th>Category</th><th>Forecast 4 wks</th><th>Last 4 wks</th><th>Trend</th><th>On hand</th><th>Weeks of cover</th><th>Low / empty store positions</th><th>On order</th><th>Action</th></tr>
+      ${d.recommendations.map(r=>`<tr><td><b>${esc(r.category)}</b></td><td>${r.forecast_4w==null?'—':fmt(r.forecast_4w)+`<span class="muted">up to ${fmt(r.upper80_4w)}</span>`}</td><td>${r.last_4_weeks==null?'—':fmt(r.last_4_weeks)}</td><td>${pct(r.trend_pct)}</td><td>${fmt(r.on_hand)}</td><td>${r.weeks_of_cover??'—'}</td><td>${r.low_positions} / ${r.zero_positions}</td><td>${fmt(r.on_order)}</td><td>${actionTag(r.action)}<span class="muted">${esc(r.reason)}</span></td></tr>`).join('')}</table></div>
+    <p class="footnote">Rules: <b>Reorder now</b> if the high-scenario demand exceeds stock above minimum plus open POs; <b>Prepare extra stock</b> if demand rises ≥10% vs the last 4 weeks; <b>Slow purchasing</b> if it falls ≥10%; otherwise <b>Maintain plan</b>. The system never creates purchase orders automatically: the manager confirms them in Low stock → Create PO.</p></section>
+  <section class="card"><h2>Model validation</h2><p class="sub">Hold-out test: the last ${m.test_weeks} weeks (${esc(m.period.split(' to ')[1])} back) were hidden from training; the model forecast them 1–4 weeks ahead and was compared with simple rules.</p>
+    <div class="kpis"><div class="kpi"><span>Model MAE · 1 week ahead</span><strong>${m.mae_model}</strong><div class="decision">units per category-week</div></div>
+      <div class="kpi"><span>Naive baseline MAE</span><strong>${m.mae_naive}</strong><div class="decision">"next week = last week"</div></div>
+      <div class="kpi"><span>Improvement vs naive</span><strong>${m.improvement}%</strong><div class="decision">1-week horizon; ${m.improvement_h1_4}% over 1–4 weeks</div></div>
+      <div class="kpi"><span>80% range coverage</span><strong>${m.interval80_coverage_pct}%</strong><div class="decision">of hold-out actuals fell inside the range</div></div></div>
+    <div class="scroll" style="margin-top:.8rem"><table><tr><th>Horizon</th><th>Model MAE</th><th>Naive MAE</th><th>4-week average MAE</th><th>Same week last year MAE</th><th>WAPE</th><th>RMSE</th><th>Bias</th><th>Model beats naive</th></tr>
+      ${d.horizons.map(h=>`<tr><td>${h.horizon_weeks} week${h.horizon_weeks>1?'s':''} ahead</td><td><b>${h.mae_model}</b></td><td>${h.mae_naive}</td><td>${h.mae_ma4}</td><td>${h.mae_seasonal_naive}</td><td>${h.wape_model}%</td><td>${h.rmse_model}</td><td>${h.bias_model>0?'+':''}${h.bias_model}</td><td>${h.model_better_than_naive_pct}% of points</td></tr>`).join('')}</table></div>
+    <p class="footnote">${esc(m.definition)} Bias &lt; 0 means the model slightly under-forecasts. Lower MAE is better.</p></section>
+  <section class="card"><h2>How managers should read this forecast</h2><div class="explain">
+    <div><h3>What data it uses</h3><p>Units sold per category per week from the shared order tables (Orders, OrderItems, ProductVariants, Products). Inputs: the last two weeks, the 4-week average, the same week last year and the season of the year.</p></div>
+    <div><h3>Reporting vs forecasting</h3><p>The dashboard reports what already happened. The forecast estimates what is likely to happen next, so purchasing can start before demand arrives, not after shelves are empty.</p></div>
+    <div><h3>Why AI helps a retailer</h3><p>It learns seasonal patterns, such as the winter hoodie peak, from two years of data for every category at once. A manager can't recalculate that every week by hand.</p></div>
+    <div><h3>Reducing stock shortages</h3><p>Compare the 4-week forecast with stock and supplier lead time. Order before cover runs out, starting with empty store positions of rising categories, and stock key items toward the upper end of the range.</p></div>
+    <div><h3>Not a guarantee</h3><p>Promotions, weather, competitors or new products can change demand. Roughly 1 week in 5 will fall outside the 80% range. Treat the forecast as decision support and review it weekly with buyers.</p></div>
+  </div><p class="footnote">Top model weights (scaled inputs): ${Object.entries(d.coefficients).filter(([k])=>!k.startsWith('category=')).map(([k,v])=>esc(k)+' '+v).join(' · ')}</p></section>`;
+  renderForecastChart();
+}catch(e){$('main').innerHTML=`<div class="msg err">${esc(e.message)}</div>`}}
 async function audit(){try{const r=await api('GET','/audit');$('main').innerHTML=`<section class="card"><h2>Audit log</h2><p class="sub">Recent business actions recorded by the system.</p><div class="scroll"><table><tr><th>Timestamp</th><th>User</th><th>Action</th><th>Details</th></tr>${r.map(x=>`<tr><td>${x.at}</td><td>${esc(x.user)}</td><td>${esc(x.action)}</td><td>${esc(x.detail)}</td></tr>`).join('')}</table></div></section>`}catch(e){$('main').innerHTML=`<div class="msg err">${esc(e.message)}</div>`}}
 
 // Motion layer: progressive enhancement only; the page remains fully usable without observers.

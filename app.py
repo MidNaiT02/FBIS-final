@@ -905,55 +905,98 @@ def customer_history(customer_id: int, u=Depends(auth)):
     return rows
 
 
+_FORECAST_CACHE: dict = {}
+
+
+def _demand_signature(c):
+    """Changes whenever an order line is added, cancelled or edited, so the model retrains only when demand data changes."""
+    r = c.execute("""SELECT COUNT(*) n, COALESCE(SUM(oi.quantity),0) q, COALESCE(MAX(o.order_id),0) m, MAX(o.created_at) d
+        FROM OrderItems oi JOIN Orders o ON o.order_id=oi.order_id WHERE o.status!='cancelled'""").fetchone()
+    return (r["n"], r["q"], r["m"], r["d"], datetime.now().date().isoformat())
+
+
+def _forecast_model(c):
+    import forecast as F
+    key = _demand_signature(c)
+    if _FORECAST_CACHE.get("key") != key:
+        _FORECAST_CACHE.update(key=key, result=F.run(c), trained_at=now())
+    return _FORECAST_CACHE["result"], _FORECAST_CACHE["trained_at"]
+
+
+def _purchasing_recommendations(c, res):
+    """Turn the category forecast into purchasing guidance using live stock and open purchase orders."""
+    stock = {r["category"]: dict(r) for r in c.execute("""SELECT p.category, SUM(i.stock_qty) on_hand, SUM(i.reorder_level) min_stock,
+        SUM(i.stock_qty<=i.reorder_level) low_positions, SUM(i.stock_qty=0) zero_positions,
+        SUM(CASE WHEN i.stock_qty<=i.reorder_level THEN MAX(i.reorder_level*2-i.stock_qty,i.reorder_level) ELSE 0 END) store_reorder_units
+        FROM Inventory i JOIN ProductVariants v ON v.variant_id=i.variant_id JOIN Products p ON p.product_id=v.product_id
+        GROUP BY p.category""")}
+    on_order = {r["category"]: r["units"] for r in c.execute("""SELECT p.category, SUM(pi.quantity) units
+        FROM PurchaseOrderItems pi JOIN PurchaseOrders po ON po.purchase_order_id=pi.purchase_order_id
+        JOIN ProductVariants v ON v.variant_id=pi.variant_id JOIN Products p ON p.product_id=v.product_id
+        WHERE po.status='ordered' GROUP BY p.category""")}
+    lead = {r["category"]: r["days"] for r in c.execute("""SELECT p.category, ROUND(MIN(s.delivery_days)) days
+        FROM SupplierProducts sp JOIN Suppliers s ON s.supplier_id=sp.supplier_id AND s.active=1
+        JOIN Products p ON p.product_id=sp.product_id GROUP BY p.category""")}
+    weekly = res["weekly"]
+    out = []
+    for cat in sorted(set(stock) | set(res["categories"])):
+        st = stock.get(cat, dict(on_hand=0, min_stock=0, low_positions=0, zero_positions=0, store_reorder_units=0))
+        rows = [r for r in res["forecast"] if r["category"] == cat]
+        base = dict(category=cat, on_hand=st["on_hand"], min_stock=st["min_stock"], low_positions=st["low_positions"],
+                    zero_positions=st["zero_positions"], store_reorder_units=st["store_reorder_units"],
+                    on_order=on_order.get(cat, 0), supplier_lead_days=lead.get(cat))
+        if not rows:
+            out.append(dict(base, forecast_4w=None, action="No forecast",
+                            reason="No sales history yet (new category). Plan purchases manually until about a year of weekly sales is available."))
+            continue
+        f4 = sum(r["forecast_units"] for r in rows); hi4 = sum(r["upper80"] for r in rows)
+        last4 = int(weekly[cat].iloc[-4:].sum()); ly4 = sum(r["same_week_last_year"] for r in rows)
+        trend = round(100 * (f4 - last4) / last4, 1) if last4 else None
+        free = st["on_hand"] - st["min_stock"]
+        gap = max(0, hi4 - free - base["on_order"])
+        cover = round(st["on_hand"] / (f4 / 4), 1) if f4 else None
+        if gap > 0:
+            action, reason = "Reorder now", f"High-scenario demand ({hi4} units) exceeds stock above minimum plus open POs; buy about {gap} units."
+        elif trend is not None and trend >= 10:
+            action, reason = "Prepare extra stock", (f"Demand is expected to rise {trend}% vs the last 4 weeks. Replenish the {st['low_positions']} low "
+                                                      f"store positions ({st['store_reorder_units']} units) before the peak.")
+        elif trend is not None and trend <= -10:
+            action, reason = "Slow purchasing", f"Demand is expected to fall {abs(trend)}% vs the last 4 weeks; avoid new bulk orders and use promotions for slow stock."
+        else:
+            action, reason = "Maintain plan", f"Demand is stable. Replenish only the {st['low_positions']} low store positions ({st['store_reorder_units']} units)."
+        out.append(dict(base, forecast_4w=f4, upper80_4w=hi4, last_4_weeks=last4, same_weeks_last_year=ly4, trend_pct=trend,
+                        yoy_pct=round(100 * (f4 - ly4) / ly4, 1) if ly4 else None, weeks_of_cover=cover,
+                        stock_above_minimum=free, purchase_gap=gap, action=action, reason=reason))
+    return out
+
+
 @app.get("/api/ai/forecast")
 def ai_forecast(u=Depends(auth)):
-    """A working weekly demand model: Ridge regression on lag, rolling-mean and seasonal features."""
+    """Four-week category demand forecast (Ridge regression) trained on live SQLite order history.
+
+    The same code (forecast.py) produces the hold-out validation, so the metrics shown
+    describe the model that produced the numbers."""
     need(u, "manager", "operator")
+    c = db()
     try:
-        import csv
-        import numpy as np
-        from sklearn.linear_model import Ridge
-        path = os.path.join(BASE, "data", "weekly_units_by_category.csv")
-        if not os.path.exists(path):
-            raise HTTPException(503, "Forecast history is missing. Run python forecast.py first.")
-        with open(path, newline="", encoding="utf-8") as f:
-            reader = csv.DictReader(f)
-            rows = list(reader)
-        if len(rows) < 60:
-            raise HTTPException(503, "At least 60 weeks of demand history are required")
-        categories = [x for x in rows[0] if x != "week"]
-        series = {cat: [float(row[cat] or 0) for row in rows] for cat in categories}
-        n = len(rows)
-        future = []
-        for cat in categories:
-            values = series[cat]
-            mean_scale = max(float(np.mean(values[:max(1, n-8)])), 1.0)
-            x_train, y_train = [], []
-            for t in range(52, n):
-                week_no = (t % 52) + 1
-                features = [values[t-1]/mean_scale, values[t-2]/mean_scale,
-                            float(np.mean(values[t-4:t]))/mean_scale, values[t-52]/mean_scale,
-                            float(np.sin(2*np.pi*week_no/52)), float(np.cos(2*np.pi*week_no/52))]
-                x_train.append(features); y_train.append(values[t]/mean_scale)
-            model = Ridge(alpha=1.0).fit(np.asarray(x_train), np.asarray(y_train))
-            history = values[:]
-            for h in range(1, 5):
-                t = n + h - 1
-                week_no = (t % 52) + 1
-                features = np.asarray([[history[-1]/mean_scale, history[-2]/mean_scale,
-                    float(np.mean(history[-4:]))/mean_scale, history[-52]/mean_scale,
-                    float(np.sin(2*np.pi*week_no/52)), float(np.cos(2*np.pi*week_no/52))]])
-                prediction = max(0, int(round(float(model.predict(features)[0] * mean_scale))))
-                history.append(float(prediction))
-                future.append(dict(category=cat, horizon_week=h, forecast_units=prediction))
-        metadata_path = os.path.join(BASE, "data", "forecast.json")
-        metrics = json.load(open(metadata_path, encoding="utf-8")) if os.path.exists(metadata_path) else {}
-        return dict(model="Ridge regression", training_weeks=n, horizon_weeks=4, metrics=metrics, forecast=future,
-                    note="Forecast is an estimate from historical simulated order data, not a guaranteed sales target.")
+        res, trained_at = _forecast_model(c)
+        return dict(model="Ridge regression", features=["lag 1 week", "lag 2 weeks", "4-week moving average",
+                    "same week last year", "week-of-year seasonality (sin/cos)", "category"],
+                    training_weeks=res["metrics"]["weeks"], horizon_weeks=4, data_through=res["data_through"],
+                    excluded_recent_weeks=res["info"]["excluded_recent_weeks"], trained_at=trained_at,
+                    metrics=res["metrics"], horizons=res["horizons"], forecast=res["forecast"], total=res["total"],
+                    history=res["history"], coefficients=res["coefficients"],
+                    recommendations=_purchasing_recommendations(c, res),
+                    note="Forecast is an estimate from historical simulated order data, not a guaranteed sales target. "
+                         "The shaded range is an 80% interval: about 1 week in 5 can fall outside it.")
+    except ValueError as exc:
+        raise HTTPException(503, str(exc))
     except HTTPException:
         raise
     except Exception as exc:
         raise HTTPException(500, f"Forecast could not be calculated: {exc}")
+    finally:
+        c.close()
 
 
 @app.get("/api/kpis")
@@ -982,6 +1025,124 @@ def kpis(u=Depends(auth)):
         repeat_rate=rep["r"], open_online_orders=openo["n"], months=months, worst_stores=stores, top_products=top)
     c.close()
     return result
+
+
+# --------------------------------------------------------------------------------------------
+# BI dashboard (owner: Bakhramov Abdulaziz). Every number is calculated from the shared SQLite
+# database on each request, so a new paid order, a cancellation or a stock change is visible on
+# the next refresh.
+# --------------------------------------------------------------------------------------------
+COMPLETED_SALE = "o.status!='cancelled' AND o.payment_status='paid'"
+BI_PERIODS = {"all": None, "12m": 365, "90d": 90, "30d": 30}
+KPI_DEFINITIONS = {
+    "total_revenue": dict(label="Total revenue", unit="KZT",
+        formula="SUM(order total after discounts) for completed sales: paid and not cancelled",
+        decision="Evaluate financial performance: compare with the previous period and with the sales plan."),
+    "total_orders": dict(label="Total orders", unit="orders",
+        formula="COUNT of completed customer orders (paid, not cancelled)",
+        decision="Evaluate business activity: plan store staffing, fulfilment capacity and marketing reach."),
+    "average_order_value": dict(label="Average order value", unit="KZT",
+        formula="Total revenue / total orders",
+        decision="Improve pricing and promotions: bundles or free-delivery thresholds raise AOV; discounts that lower it need a volume gain."),
+    "low_stock_products": dict(label="Low-stock products", unit="products",
+        formula="Products with at least one store size/colour at or below its minimum (reorder) level",
+        decision="Prioritise replenishment: create purchase orders for the products with the most low or empty store positions first."),
+}
+
+
+def _bi_window(c, period):
+    if period not in BI_PERIODS:
+        raise HTTPException(422, f"period must be one of {', '.join(BI_PERIODS)}")
+    last = c.execute("SELECT MAX(created_at) FROM Orders").fetchone()[0]
+    end = (datetime.strptime(last[:10], "%Y-%m-%d") if last else datetime.now()) + timedelta(days=1)
+    days = BI_PERIODS[period]
+    if days is None:
+        first = c.execute("SELECT MIN(created_at) FROM Orders").fetchone()[0] or now()
+        return first[:10], end.strftime("%Y-%m-%d"), None, None
+    start = end - timedelta(days=days)
+    return start.strftime("%Y-%m-%d"), end.strftime("%Y-%m-%d"), (start - timedelta(days=days)).strftime("%Y-%m-%d"), start.strftime("%Y-%m-%d")
+
+
+def _sales_totals(c, start, end):
+    r = c.execute(f"""SELECT COALESCE(SUM(o.total),0) revenue, COUNT(*) orders FROM Orders o
+        WHERE {COMPLETED_SALE} AND o.created_at>=? AND o.created_at<?""", (start, end)).fetchone()
+    aov = round(r["revenue"] / r["orders"]) if r["orders"] else 0
+    return dict(total_revenue=r["revenue"], total_orders=r["orders"], average_order_value=aov)
+
+
+def _change(cur, prev):
+    return None if not prev else round(100.0 * (cur - prev) / prev, 1)
+
+
+@app.get("/api/bi/dashboard")
+def bi_dashboard(period: str = "12m", u=Depends(auth)):
+    """Management BI: four headline KPIs with decision notes, sales trend, product performance and inventory pressure."""
+    need(u, "manager")
+    c = db()
+    try:
+        start, end, pstart, pend = _bi_window(c, period)
+        cur = _sales_totals(c, start, end)
+        prev = _sales_totals(c, pstart, pend) if pstart else None
+        low = c.execute("""SELECT COUNT(DISTINCT v.product_id) products, COUNT(*) positions, SUM(i.stock_qty=0) zero,
+            (SELECT COUNT(*) FROM Products) catalogue FROM Inventory i JOIN ProductVariants v ON v.variant_id=i.variant_id
+            WHERE i.stock_qty<=i.reorder_level""").fetchone()
+        pipeline = c.execute("""SELECT SUM(payment_status='pending' AND status!='cancelled') pending_orders,
+            COALESCE(SUM(CASE WHEN payment_status='pending' AND status!='cancelled' THEN total END),0) pending_value,
+            SUM(status='cancelled') cancelled_orders, SUM(status IN ('new','packed','shipped')) open_orders
+            FROM Orders WHERE created_at>=? AND created_at<?""", (start, end)).fetchone()
+
+        kpis = []
+        for key, meta in KPI_DEFINITIONS.items():
+            if key == "low_stock_products":
+                value, change, context = low["products"], None, (f"{low['products']} of {low['catalogue']} products · "
+                                                                 f"{low['positions']} store positions low, {low['zero'] or 0} empty")
+            else:
+                value = cur[key]
+                change = _change(value, prev[key]) if prev else None
+                context = f"vs previous {period}: {'+' if (change or 0) >= 0 else ''}{change}%" if change is not None else "Whole history"
+            kpis.append(dict(key=key, value=value, change_pct=change, context=context, **meta))
+
+        monthly = period in ("all", "12m")
+        bucket = "strftime('%Y-%m',o.created_at)" if monthly else "date(o.created_at,'weekday 0','-6 days')"
+        trend = [dict(r) for r in c.execute(f"""SELECT {bucket} bucket, SUM(o.total) revenue, COUNT(*) orders,
+            ROUND(1.0*SUM(o.total)/COUNT(*)) aov, COALESCE(SUM(CASE WHEN o.channel='online' THEN o.total END),0) online_revenue
+            FROM Orders o WHERE {COMPLETED_SALE} AND o.created_at>=? AND o.created_at<? GROUP BY bucket ORDER BY bucket""", (start, end))]
+
+        products = [dict(r) for r in c.execute(f"""SELECT p.product_id, p.name product, p.category, SUM(oi.quantity) units,
+            SUM(oi.quantity*oi.unit_price) revenue, COUNT(DISTINCT o.order_id) orders
+            FROM OrderItems oi JOIN Orders o ON o.order_id=oi.order_id JOIN ProductVariants v ON v.variant_id=oi.variant_id
+            JOIN Products p ON p.product_id=v.product_id WHERE {COMPLETED_SALE} AND o.created_at>=? AND o.created_at<?
+            GROUP BY p.product_id ORDER BY revenue DESC""", (start, end))]
+        line_revenue = sum(p["revenue"] for p in products) or 1
+        for p in products:
+            p["share_pct"] = round(100.0 * p["revenue"] / line_revenue, 1)
+        categories = [dict(r) for r in c.execute(f"""SELECT p.category, SUM(oi.quantity) units, SUM(oi.quantity*oi.unit_price) revenue
+            FROM OrderItems oi JOIN Orders o ON o.order_id=oi.order_id JOIN ProductVariants v ON v.variant_id=oi.variant_id
+            JOIN Products p ON p.product_id=v.product_id WHERE {COMPLETED_SALE} AND o.created_at>=? AND o.created_at<?
+            GROUP BY p.category ORDER BY revenue DESC""", (start, end))]
+        for x in categories:
+            x["share_pct"] = round(100.0 * x["revenue"] / line_revenue, 1)
+
+        inv_products = [dict(r) for r in c.execute("""SELECT p.product_id, p.name product, p.category, SUM(i.stock_qty) on_hand,
+            SUM(i.stock_qty<=i.reorder_level) low_positions, SUM(i.stock_qty=0) zero_positions, COUNT(*) positions,
+            SUM(CASE WHEN i.stock_qty<=i.reorder_level THEN MAX(i.reorder_level*2-i.stock_qty,i.reorder_level) ELSE 0 END) suggested_units
+            FROM Inventory i JOIN ProductVariants v ON v.variant_id=i.variant_id JOIN Products p ON p.product_id=v.product_id
+            GROUP BY p.product_id HAVING low_positions>0 ORDER BY zero_positions DESC, low_positions DESC LIMIT 10""")]
+        inv_stores = [dict(r) for r in c.execute("""SELECT s.store_id, s.name store, s.city, SUM(i.stock_qty<=i.reorder_level) low_positions,
+            SUM(i.stock_qty=0) zero_positions, COUNT(*) positions
+            FROM Inventory i JOIN Stores s ON s.store_id=i.store_id GROUP BY s.store_id ORDER BY low_positions DESC, zero_positions DESC""")]
+        version = c.execute("""SELECT (SELECT COALESCE(MAX(order_id),0) FROM Orders) || '-' ||
+            (SELECT COUNT(*) FROM Orders WHERE status='cancelled' OR payment_status='paid') || '-' ||
+            (SELECT COALESCE(MAX(movement_id),0) FROM InventoryMovements)""").fetchone()[0]
+        return dict(period=period, start=start, end_exclusive=end, previous_start=pstart, generated_at=now(), data_version=version,
+                    kpis=kpis, pipeline=dict(pipeline), trend=trend, trend_granularity="month" if monthly else "week",
+                    products=products, categories=categories, inventory_products=inv_products, inventory_stores=inv_stores,
+                    notes=["A completed sale is a paid, non-cancelled order. Pending (unpaid) checkouts are shown separately.",
+                           "Product and category revenue use line prices before order-level discounts, so they can sum slightly above total revenue.",
+                           "The window ends at the most recent order in the database; inventory figures are always current.",
+                           "All data are synthetic demo records."])
+    finally:
+        c.close()
 
 
 @app.get("/api/audit")
