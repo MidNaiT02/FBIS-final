@@ -63,13 +63,14 @@ with TestClient(A.app) as c:
     catalog = c.get("/api/catalog", headers=operator).json()
     variant_id = catalog["variants"][0]["variant_id"]
     stock_rows = c.get(f"/api/stock?variant_id={variant_id}", headers=operator).json()
-    best = stock_rows[0]
+    best_stock = max(row["stock_qty"] for row in stock_rows)
     r = c.post("/api/orders", headers=operator, json={"customer_name": "Test User", "phone": "+77001112233",
                                                        "city": "Almaty", "variant_id": variant_id, "quantity": 1})
     assert r.status_code == 200, r.text
     staff_order = r.json()
-    assert staff_order["store_id"] == best["store_id"]
-    assert staff_order["stock_left"] == best["stock_qty"] - 1
+    assigned_stock = next(row for row in stock_rows if row["store_id"] == staff_order["store_id"])
+    assert assigned_stock["stock_qty"] == best_stock
+    assert staff_order["stock_left"] == assigned_stock["stock_qty"] - 1
     assert staff_order["payment_status"] == "paid"
     assert c.patch(f"/api/orders/{staff_order['order_id']}/status", headers=operator,
                    json={"status": "packed"}).status_code == 403
