@@ -257,7 +257,10 @@ def migrate():
           AND datetime(created_at)>datetime((SELECT MIN(o.created_at) FROM Orders o WHERE o.customer_id=Customers.customer_id))""")
     # Cancelled historical orders are not paid sales; backfill the payment ledger consistently.
     c.execute("UPDATE Orders SET payment_status='refunded' WHERE status='cancelled' AND payment_status='paid'")
-    c.execute("UPDATE Payments SET status='refunded' WHERE order_id IN (SELECT order_id FROM Orders WHERE payment_status='refunded')")
+    c.execute("""UPDATE Payments SET
+        status=(SELECT o.payment_status FROM Orders o WHERE o.order_id=Payments.order_id),
+        amount=(SELECT o.total FROM Orders o WHERE o.order_id=Payments.order_id)
+        WHERE order_id IN (SELECT order_id FROM Orders WHERE payment_status IN ('paid','refunded'))""")
     c.execute("""INSERT OR IGNORE INTO Payments(order_id,method,status,amount,paid_at)
         SELECT order_id,COALESCE(payment_method,'historical_import'),payment_status,total,
                CASE WHEN payment_status='paid' THEN created_at ELSE NULL END
