@@ -19,31 +19,50 @@
 
 ## 2. Exam demo (slot 7:45–9:15 in `DEMO_RUNBOOK.md`, about 1.5 minutes)
 
-1. Sign in as `manager / manager123`. The **Dashboard** opens.
-2. **Four KPIs** (period "All time"; the customer's order from the earlier demo step is already included):
-   * Total revenue: "this is how we evaluate financial performance".
-   * Total orders: "business activity: staffing and fulfilment capacity".
-   * AOV: "pricing and promotions: it is flat year on year, so growth comes from more customers, not bigger baskets; bundles can raise it".
-   * Low-stock products 16 of 20: "replenishment priority".
-3. Optional live proof: click **12 months** to show the change-vs-previous-year arrows. If time allows, pay an order in another tab and point at the revenue card flashing within 10 s.
-4. Hover the **Sales trend** (November–December peak) and point at **Inventory pressure**: Stores 03 and 01, and the "Replenish first" list.
-5. Open **AI forecast**:
-   * Read the **business recommendation** banner.
-   * Click **Hoodie** in the chart and show the winter level and the 80% range.
-   * In the **purchasing plan**, show Kids "Prepare extra stock (+24.8%)".
-   * Say: "the manager confirms purchase orders in Low stock → Create PO; the AI does not buy automatically".
-6. Scroll to **Model validation**: "on 8 hidden weeks the model's error is 15.9% lower than repeating last week, WAPE about 18%, and it's the best of four methods at every horizon".
+Before the defence: start the server about a minute early (the forecast model trains in the background at start-up), sign in as `manager / manager123` in a second browser tab and leave the Dashboard open.
 
-## 3. Short defence speech (about 60 seconds)
+1. **Dashboard** opens on **Report year**: the same four numbers as slide 3, plus the order the customer paid a minute ago in Dastan's step. Point at the revenue and order count.
+2. One sentence per KPI: revenue (financial performance), orders (business activity), AOV (pricing and promotions), low-stock products (replenishment priority).
+3. Scroll: sales trend (November–December hoodie peak), product performance (three hoodies lead), inventory pressure by store and the "Replenish first" list.
+4. Open **AI forecast**:
+   * Read the business recommendation.
+   * Point out what the chart shows: blue = actual, orange dashed = forecast, shaded band = 80% range.
+   * Click **Kids**. In the purchasing plan it is marked "Prepare extra stock". Say that the manager opens Low stock → Create PO for the empty Kids positions, and the AI never orders by itself.
+5. Scroll to **Model validation**: the model has the lowest error of all methods at every horizon.
 
-> "I own the analytical side of the system. The management dashboard calculates four KPIs directly from the shared SQLite database. **Total revenue** and **total orders** show financial performance and business activity. **Average order value** guides pricing and promotions; ours is flat, so growth comes from more customers. **Low-stock products** tells the manager what to replenish first. The values refresh every ten seconds, so a payment made in the shop appears on the dashboard without reloading.
+Optional live proof: pay an order in another tab and point at the revenue card changing within 10 seconds.
+
+## 3. Speech text
+
+### Slide 3 (about 50 seconds)
+
+> Good afternoon. I'm Abdulaziz, and I was responsible for business intelligence and AI: turning the data in our shared database into information a manager can act on.
 >
-> Reporting tells us what already happened. The AI forecast tells us what is likely to happen next. A Ridge regression model learns from two years of weekly sales per category, using the last weeks, the 4-week average and the same week last year, and predicts the next four weeks with an 80% range. It compares that with live stock and recommends an action per category. Right now it says: prepare more Kids, Accessories and Bottoms stock. I validated it on eight hidden weeks: its error is about 16% lower than the simple 'same as last week' rule. It is decision support, not a guarantee; the manager still approves every purchase order."
+> This slide shows the management dashboard. It has four KPIs, and each one is tied to a decision. For the reporting year, December 2025 to November 2026, **total revenue** is 139.1 million tenge, up 10.7 percent. That shows financial performance. **Total orders** are 4,069, up 9.8 percent. That is business activity, and it drives staffing and fulfilment capacity. **Average order value** is 34,188 tenge, almost flat. So growth comes from more customers, not bigger baskets, and that is a signal to test bundles or free-delivery thresholds. Finally, **16 of 20 products** have at least one store size below minimum stock, and 75 positions are empty, so the manager knows what to replenish first.
+>
+> All numbers are calculated directly from the shared SQLite database, and the dashboard refreshes every ten seconds. A payment made in the shop appears without reloading the page.
+
+### Slide 4 (about 50 seconds)
+
+> Reporting tells us what already happened. Forecasting tells us what is likely to happen, so purchasing can start before demand arrives.
+>
+> Our model is a Ridge regression trained on 104 weeks of our own order history. It uses the last weeks, the four-week average, the same week last year and the season. For the next four weeks it forecasts 789 units. More importantly, it turns that into a recommendation: prepare extra stock for **Kids, Accessories and Bottoms**, where demand is expected to rise by 10 to 25 percent.
+>
+> We validated it on eight weeks the model never saw. Its error is **15.9 percent lower** than simply repeating last week, and the typical error is about 18 percent. A forecast is not a guarantee: promotions, weather or competitors can change demand. So it supports the manager's decision, and the manager still approves every purchase order.
+
+### Live demo (about 1.5 minutes)
+
+> I'm signed in as the manager. The dashboard opens on the reporting year, with the same numbers as my slide plus the order our customer just paid: revenue and the order count went up by exactly that order.
+>
+> Below is the sales trend. The November–December peak is the hoodie season. Product performance shows the three hoodies leading. Inventory pressure shows which stores have the most low and empty positions, and "Replenish first" links to the low-stock screen where purchase orders are created.
+>
+> Now the AI forecast. At the top is the business recommendation. In the chart, blue is actual demand, the orange dashed line is the forecast, and the band is the 80 percent range. In the purchasing plan, Kids is marked "Prepare extra stock". So the manager goes to Low stock and orders for the empty Kids positions first. The AI never orders automatically. At the bottom is the validation: on hidden weeks the model beats all three simple rules at every horizon.
 
 ## 4. Likely questions
 
 | Question | Answer |
 |---|---|
+| Why does the dashboard show a different number than the slide? | It doesn't on **Report year**: that equals the slide plus orders placed during the demo. **All time** covers the whole history; the rolling 12/90/30-day windows end at the latest order (today), and the synthetic history stops on 30.11.2026, so they include a gap. |
 | Where do the KPI numbers come from? | SQL on `Orders` (paid, not cancelled) and `Inventory` in the shared DB, on every request. The same SQL is in `analysis.py`, and `test_app.py` compares them with independent queries. |
 | Why paid and not delivered? | Revenue is realised when the customer pays. Delivery is a logistics state. Cancelled orders are excluded, and unpaid checkouts are shown separately as "pending". |
 | What exactly is a "low-stock product"? | A product with at least one store size/colour at or below its reorder level (minimum stock). The card also shows the number of low and empty store positions. |

@@ -29,7 +29,7 @@ All-time values (whole history in the database): revenue 264.7 M KZT, 7,775 comp
 | Block | Content | Management use |
 |---|---|---|
 | KPI cards | The four KPIs, change vs the previous equal period, formula and decision note | Weekly performance check |
-| Period filter | All time / 12 months / 90 days / 30 days. The window ends at the latest order in the database | Compare short-term and long-term performance |
+| Period filter | **Report year** (default: from 01.12.2025 to the latest order, the same figures as the presentation plus any new order) / All time / 12 months / 90 days / 30 days (rolling windows ending at the latest order) | Compare short-term and long-term performance |
 | Sales trend | Monthly (all, 12 months) or weekly (90 or 30 days) revenue, orders or AOV, with tooltips (revenue, orders, AOV, online revenue) | Seasonality, effect of promotions |
 | Revenue by category | Share of line revenue per category | Buying budget and shelf-space allocation |
 | Product performance | Top 10 products by revenue, coloured by category. The full ranking is in the data table | Which products deserve stock priority, and which need promotion or range review |
