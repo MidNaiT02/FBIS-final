@@ -1,5 +1,5 @@
-/* Qazaq Republic — Nana/Arcane fusion design tokens.
-   Ink and paper carry the hand-made layer; warm and shimmer accents carry cinematic light. */
+/* Qazaq Republic retail design tokens.
+   An editorial ink-and-paper base with restrained amber, rose and teal accents. */
 :root {
   color-scheme: dark;
   /* Base ink & paper */
@@ -12,16 +12,16 @@
   --paper-200: #EFE8DA;
   --paper-300: #E2D8C4;
 
-  /* Hextech warm family */
-  --hex-100: #FFE7C2;
+  /* Amber accent family */
+  --amber-100: #FFE7C2;
   --hex-300: #FFC97A;
   --hex-500: #F2A65A;
   --hex-700: #C67C33;
   --teal-deep: #0F2A33;
   --teal-mid: #1C4A57;
 
-  /* Shimmer family */
-  --shim-300: #FF7AB8;
+  /* Rose accent family */
+  --rose-300: #FF7AB8;
   --shim-500: #FF2E88;
   --shim-700: #B01B5E;
   --violet-500: #8B5CF6;
@@ -46,7 +46,7 @@
   /* Glows — reserved for focal points */
   --glow-warm: 0 0 24px rgba(242,166,90,.30);
   --glow-warm-strong: 0 0 44px rgba(255,201,122,.48);
-  --glow-cool: 0 0 24px rgba(255,46,136,.30);
+  --glow-rose: 0 0 24px rgba(255,46,136,.30);
   --glow-acid: 0 0 24px rgba(155,229,100,.28);
 
   /* Typography; local system stacks avoid render-blocking font requests */
