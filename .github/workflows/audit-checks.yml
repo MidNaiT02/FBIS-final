@@ -1,0 +1,47 @@
+name: Audit regression checks
+
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Compile Python modules
+        run: python -m py_compile app.py data.py forecast.py business_case.py validate_database.py test_app.py
+      - name: Check inline application JavaScript syntax
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("static/index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script(?:\\s[^>]*)?>([\\s\\S]*?)</script>", html, re.I)
+          app_script = next((script for script in scripts if "function startApp" in script), None)
+          if app_script is None:
+              raise SystemExit("Application script was not found")
+          Path("/tmp/qazaq-app.js").write_text(app_script, encoding="utf-8")
+          PY
+          node --check /tmp/qazaq-app.js
+      - name: Run frontend acceptance tests
+        run: python -m unittest tests.test_frontend -v
+      - name: Run backend integration tests
+        run: python test_app.py
+      - name: Validate database integrity
+        run: python validate_database.py
