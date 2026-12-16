@@ -255,30 +255,15 @@ def arch():
 
 # =============== 4. Dashboard ===============
 def dashboard():
-    R = json.load(open("data/results.json"))["kpi"]; con = sqlite3.connect("data/qazaq_republic.db")
-    m = pd.read_sql_query("""SELECT substr(created_at,1,7) AS month, channel, SUM(total) AS rev FROM Orders WHERE status='delivered' GROUP BY month, channel""", con)
-    pv = m.pivot(index="month", columns="channel", values="rev").fillna(0); pv = pv.iloc[-12:]
-    share = 100*pv["online"]/(pv["online"]+pv["store"])
-    fig = plt.figure(figsize=(9.6, 5.8)); gt = fig.add_gridspec(1, 6, left=0.04, right=0.98, top=0.90, bottom=0.76, wspace=0.12); gs = fig.add_gridspec(2, 6, left=0.07, right=0.98, top=0.68, bottom=0.10, hspace=0.62, wspace=1.0)
-    tiles = [("Online revenue share", f'{R["online_share"]}%', "target 20%", ORANGE), ("Avg online processing", f'{R["avg_hours"]} h', f'{R["pct_over_24h"]}% over 24 h', RED),
-             ("Stock-out rate", f'{R["stockout_rate"]}%', "variants at zero stock", BLUE), ("Returned order-item lines", f'{R["return_rate_all"]}%', f'online {R["return_rate_online"]}%, store {R["return_rate_store"]}%', BLUE),
-             ("Repeat customers", f'{R["repeat"]}%', "2+ orders in 12 months", BLUE), ("Revenue, 12 months", f'{R["revenue_12m"]/1e6:.1f}M', f'online {R["online_revenue_12m"]/1e6:.1f}M KZT', NAVY)]
-    for i, (t, v, s, c) in enumerate(tiles):
-        ax = fig.add_subplot(gt[0, i]); ax.axis("off"); ax.add_patch(Rectangle((0, 0), 1, 1, fc="#F7F7F7", ec=c, lw=2.2, transform=ax.transAxes))
-        ax.text(0.5, 0.80, t, ha="center", fontsize=6.8, color="#333", transform=ax.transAxes, weight="bold"); ax.text(0.5, 0.45, v, ha="center", va="center", fontsize=15, color=c, weight="bold", transform=ax.transAxes)
-        ax.text(0.5, 0.12, s, ha="center", fontsize=6.4, color="#555", transform=ax.transAxes)
-    ax = fig.add_subplot(gs[0, :3]); ax.plot(range(12), share.values, color=ORANGE, marker="o", lw=2); ax.axhline(20, color=RED, ls="--", lw=1); ax.text(0.1, 20.4, "target 20%", color=RED, fontsize=7)
-    ax.set_xticks(range(12)); ax.set_xticklabels([x[2:] for x in pv.index], fontsize=7, rotation=45); ax.set_title("Online share of delivered revenue by month (%)", fontsize=9); ax.set_ylim(0, 28); ax.grid(alpha=.25); ax.tick_params(labelsize=7)
-    ax = fig.add_subplot(gs[0, 3:]); ax.bar(range(12), pv["store"]/1e6, color=BLUE, label="Store"); ax.bar(range(12), pv["online"]/1e6, bottom=pv["store"]/1e6, color=ORANGE, label="Online")
-    ax.set_xticks(range(12)); ax.set_xticklabels([x[2:] for x in pv.index], fontsize=7, rotation=45); ax.set_title("Revenue per channel (M KZT)", fontsize=9); ax.set_ylim(0, 21); ax.legend(fontsize=7, loc="upper center", ncol=2); ax.tick_params(labelsize=7); ax.grid(axis="y", alpha=.25)
-    sz = R["stockout_by_size"]; order = ["XS", "S", "M", "L", "XL", "4-5Y", "6-7Y", "8-9Y", "One size"]
-    ax = fig.add_subplot(gs[1, :3]); ax.bar(order, [sz[k] for k in order], color=[RED if sz[k] >= 7 else BLUE for k in order]); ax.set_title("Stock-out rate by size (% of store-variant rows)", fontsize=9); ax.tick_params(labelsize=7); ax.grid(axis="y", alpha=.25)
-    for l in ax.get_xticklabels(): l.set_rotation(30)
-    rr = pd.DataFrame(json.load(open("data/results.json"))["res"]["Q5"])
-    ax = fig.add_subplot(gs[1, 3:]); ax.barh(rr.category[::-1], rr.return_rate_pct[::-1], color=BLUE); ax.set_title("Returned order-item lines by category (%)", fontsize=9); ax.tick_params(labelsize=7); ax.grid(axis="x", alpha=.25)
-    for i, v in enumerate(rr.return_rate_pct[::-1]): ax.text(v+0.1, i, f"{v}", va="center", fontsize=7)
-    fig.suptitle("Qazaq Republic online channel dashboard (simulated data, delivered orders, 01.12.2025 - 30.11.2026)", fontsize=10.5, weight="bold", color=NAVY, y=0.985)
-    fig.savefig(f"{FIG}/fig_dashboard.png", dpi=200, bbox_inches="tight"); plt.close(fig)
+    # The management dashboard figure is owned by the BI module so it always matches the live
+    # /api/bi/dashboard KPI definitions (total revenue, orders, AOV, low-stock products).
+    import analysis
+    con = sqlite3.connect("data/qazaq_republic.db")
+    try:
+        res, frames = analysis.bi_analysis(con)
+    finally:
+        con.close()
+    analysis.dashboard_figure(res, frames, f"{FIG}/fig_dashboard.png")
 
 # =============== 5. SQL results screenshot ===============
 def sqlshot():

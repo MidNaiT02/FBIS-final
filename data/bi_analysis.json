@@ -1,0 +1,681 @@
+{
+ "period": "2025-12-01 to 2026-12-01 (exclusive)",
+ "previous_period": "2024-12-01 to 2025-12-01 (exclusive)",
+ "kpi_12m": {
+  "total_revenue": 139110000,
+  "total_orders": 4069,
+  "average_order_value": 34188,
+  "low_stock_products": 16,
+  "low_stock_positions": 402,
+  "empty_positions": 75,
+  "catalogue_products": 20
+ },
+ "kpi_previous_12m": {
+  "total_revenue": 125622900,
+  "total_orders": 3706,
+  "average_order_value": 33897
+ },
+ "kpi_growth_pct": {
+  "total_revenue": 10.7,
+  "total_orders": 9.8,
+  "average_order_value": 0.9
+ },
+ "kpi_all_time": {
+  "total_revenue": 264732900,
+  "total_orders": 7775,
+  "average_order_value": 34049
+ },
+ "monthly": [
+  {
+   "month": "2024-12",
+   "revenue": 14012800,
+   "orders": 369,
+   "aov": 37975.0,
+   "online_revenue": 1246700
+  },
+  {
+   "month": "2025-01",
+   "revenue": 9614300,
+   "orders": 247,
+   "aov": 38924.0,
+   "online_revenue": 530400
+  },
+  {
+   "month": "2025-02",
+   "revenue": 8371900,
+   "orders": 230,
+   "aov": 36400.0,
+   "online_revenue": 923200
+  },
+  {
+   "month": "2025-03",
+   "revenue": 10678100,
+   "orders": 312,
+   "aov": 34225.0,
+   "online_revenue": 1315800
+  },
+  {
+   "month": "2025-04",
+   "revenue": 8881500,
+   "orders": 293,
+   "aov": 30312.0,
+   "online_revenue": 1024700
+  },
+  {
+   "month": "2025-05",
+   "revenue": 9398600,
+   "orders": 312,
+   "aov": 30124.0,
+   "online_revenue": 1038200
+  },
+  {
+   "month": "2025-06",
+   "revenue": 8638500,
+   "orders": 307,
+   "aov": 28138.0,
+   "online_revenue": 926600
+  },
+  {
+   "month": "2025-07",
+   "revenue": 7385200,
+   "orders": 286,
+   "aov": 25822.0,
+   "online_revenue": 765900
+  },
+  {
+   "month": "2025-08",
+   "revenue": 11823300,
+   "orders": 386,
+   "aov": 30630.0,
+   "online_revenue": 2030000
+  },
+  {
+   "month": "2025-09",
+   "revenue": 10464200,
+   "orders": 311,
+   "aov": 33647.0,
+   "online_revenue": 1395200
+  },
+  {
+   "month": "2025-10",
+   "revenue": 10989400,
+   "orders": 275,
+   "aov": 39961.0,
+   "online_revenue": 1878900
+  },
+  {
+   "month": "2025-11",
+   "revenue": 15365100,
+   "orders": 378,
+   "aov": 40648.0,
+   "online_revenue": 1855600
+  },
+  {
+   "month": "2025-12",
+   "revenue": 16041200,
+   "orders": 432,
+   "aov": 37132.0,
+   "online_revenue": 2256800
+  },
+  {
+   "month": "2026-01",
+   "revenue": 11622500,
+   "orders": 305,
+   "aov": 38107.0,
+   "online_revenue": 1494900
+  },
+  {
+   "month": "2026-02",
+   "revenue": 10289100,
+   "orders": 258,
+   "aov": 39880.0,
+   "online_revenue": 1489800
+  },
+  {
+   "month": "2026-03",
+   "revenue": 11306900,
+   "orders": 329,
+   "aov": 34367.0,
+   "online_revenue": 2092600
+  },
+  {
+   "month": "2026-04",
+   "revenue": 9423400,
+   "orders": 291,
+   "aov": 32383.0,
+   "online_revenue": 1260100
+  },
+  {
+   "month": "2026-05",
+   "revenue": 9591300,
+   "orders": 328,
+   "aov": 29242.0,
+   "online_revenue": 2367400
+  },
+  {
+   "month": "2026-06",
+   "revenue": 10234900,
+   "orders": 357,
+   "aov": 28669.0,
+   "online_revenue": 1887000
+  },
+  {
+   "month": "2026-07",
+   "revenue": 9387300,
+   "orders": 343,
+   "aov": 27368.0,
+   "online_revenue": 1704600
+  },
+  {
+   "month": "2026-08",
+   "revenue": 10914600,
+   "orders": 371,
+   "aov": 29419.0,
+   "online_revenue": 1665600
+  },
+  {
+   "month": "2026-09",
+   "revenue": 11059900,
+   "orders": 311,
+   "aov": 35562.0,
+   "online_revenue": 1994900
+  },
+  {
+   "month": "2026-10",
+   "revenue": 13465700,
+   "orders": 354,
+   "aov": 38039.0,
+   "online_revenue": 2323300
+  },
+  {
+   "month": "2026-11",
+   "revenue": 15773200,
+   "orders": 390,
+   "aov": 40444.0,
+   "online_revenue": 3153200
+  }
+ ],
+ "categories": [
+  {
+   "category": "Hoodie",
+   "revenue_12m": 64841400,
+   "revenue_prev_12m": 58699300,
+   "units_12m": 2306,
+   "share_pct": 46.6,
+   "growth_pct": 10.5,
+   "avg_unit_price": 28119.0
+  },
+  {
+   "category": "T-shirt",
+   "revenue_12m": 29075600,
+   "revenue_prev_12m": 27604600,
+   "units_12m": 2664,
+   "share_pct": 20.9,
+   "growth_pct": 5.3,
+   "avg_unit_price": 10914.0
+  },
+  {
+   "category": "Bottoms",
+   "revenue_12m": 25087600,
+   "revenue_prev_12m": 21599200,
+   "units_12m": 1334,
+   "share_pct": 18.0,
+   "growth_pct": 16.2,
+   "avg_unit_price": 18806.0
+  },
+  {
+   "category": "Kids",
+   "revenue_12m": 15380900,
+   "revenue_prev_12m": 13493400,
+   "units_12m": 1131,
+   "share_pct": 11.1,
+   "growth_pct": 14.0,
+   "avg_unit_price": 13599.0
+  },
+  {
+   "category": "Accessories",
+   "revenue_12m": 4724500,
+   "revenue_prev_12m": 4226400,
+   "units_12m": 745,
+   "share_pct": 3.4,
+   "growth_pct": 11.8,
+   "avg_unit_price": 6342.0
+  }
+ ],
+ "products": [
+  {
+   "product": "Hoodie Heavy",
+   "category": "Hoodie",
+   "revenue_12m": 17736400,
+   "revenue_prev_12m": 16173300,
+   "units_12m": 556,
+   "growth_pct": 9.7
+  },
+  {
+   "product": "Hoodie Zip",
+   "category": "Hoodie",
+   "revenue_12m": 17551300,
+   "revenue_prev_12m": 16265600,
+   "units_12m": 587,
+   "growth_pct": 7.9
+  },
+  {
+   "product": "Hoodie Basic",
+   "category": "Hoodie",
+   "revenue_12m": 15763400,
+   "revenue_prev_12m": 13450000,
+   "units_12m": 586,
+   "growth_pct": 17.2
+  },
+  {
+   "product": "Sweatshirt Crew",
+   "category": "Hoodie",
+   "revenue_12m": 13790300,
+   "revenue_prev_12m": 12810400,
+   "units_12m": 577,
+   "growth_pct": 7.6
+  },
+  {
+   "product": "Trousers Straight",
+   "category": "Bottoms",
+   "revenue_12m": 9154200,
+   "revenue_prev_12m": 8781900,
+   "units_12m": 418,
+   "growth_pct": 4.2
+  },
+  {
+   "product": "Joggers",
+   "category": "Bottoms",
+   "revenue_12m": 9094300,
+   "revenue_prev_12m": 7900300,
+   "units_12m": 457,
+   "growth_pct": 15.1
+  },
+  {
+   "product": "T-shirt Oversize",
+   "category": "T-shirt",
+   "revenue_12m": 8044400,
+   "revenue_prev_12m": 7378000,
+   "units_12m": 676,
+   "growth_pct": 9.0
+  },
+  {
+   "product": "T-shirt Print A",
+   "category": "T-shirt",
+   "revenue_12m": 7662700,
+   "revenue_prev_12m": 6747100,
+   "units_12m": 703,
+   "growth_pct": 13.6
+  },
+  {
+   "product": "T-shirt Print B",
+   "category": "T-shirt",
+   "revenue_12m": 7052300,
+   "revenue_prev_12m": 7183100,
+   "units_12m": 647,
+   "growth_pct": -1.8
+  },
+  {
+   "product": "Shorts",
+   "category": "Bottoms",
+   "revenue_12m": 6839100,
+   "revenue_prev_12m": 4917000,
+   "units_12m": 459,
+   "growth_pct": 39.1
+  },
+  {
+   "product": "Kids Hoodie",
+   "category": "Kids",
+   "revenue_12m": 6802000,
+   "revenue_prev_12m": 5656400,
+   "units_12m": 380,
+   "growth_pct": 20.3
+  },
+  {
+   "product": "T-shirt Classic",
+   "category": "T-shirt",
+   "revenue_12m": 6316200,
+   "revenue_prev_12m": 6296400,
+   "units_12m": 638,
+   "growth_pct": 0.3
+  },
+  {
+   "product": "Kids Joggers",
+   "category": "Kids",
+   "revenue_12m": 5268100,
+   "revenue_prev_12m": 4962300,
+   "units_12m": 379,
+   "growth_pct": 6.2
+  },
+  {
+   "product": "Kids T-shirt",
+   "category": "Kids",
+   "revenue_12m": 3310800,
+   "revenue_prev_12m": 2874700,
+   "units_12m": 372,
+   "growth_pct": 15.2
+  },
+  {
+   "product": "Tote Bag",
+   "category": "Accessories",
+   "revenue_12m": 2454400,
+   "revenue_prev_12m": 2177100,
+   "units_12m": 416,
+   "growth_pct": 12.7
+  },
+  {
+   "product": "Cap",
+   "category": "Accessories",
+   "revenue_12m": 2270100,
+   "revenue_prev_12m": 2049300,
+   "units_12m": 329,
+   "growth_pct": 10.8
+  }
+ ],
+ "top3_product_revenue_share_pct": 36.7,
+ "seasonality_index": [
+  {
+   "month": 1,
+   "Accessories": 0.71,
+   "Bottoms": 1.0,
+   "Hoodie": 1.23,
+   "Kids": 0.67,
+   "T-shirt": 0.54
+  },
+  {
+   "month": 2,
+   "Accessories": 0.6,
+   "Bottoms": 0.91,
+   "Hoodie": 1.07,
+   "Kids": 0.69,
+   "T-shirt": 0.46
+  },
+  {
+   "month": 3,
+   "Accessories": 1.07,
+   "Bottoms": 1.04,
+   "Hoodie": 0.97,
+   "Kids": 1.02,
+   "T-shirt": 0.96
+  },
+  {
+   "month": 4,
+   "Accessories": 0.74,
+   "Bottoms": 1.02,
+   "Hoodie": 0.63,
+   "Kids": 0.89,
+   "T-shirt": 1.05
+  },
+  {
+   "month": 5,
+   "Accessories": 1.15,
+   "Bottoms": 1.07,
+   "Hoodie": 0.52,
+   "Kids": 0.89,
+   "T-shirt": 1.36
+  },
+  {
+   "month": 6,
+   "Accessories": 1.16,
+   "Bottoms": 1.11,
+   "Hoodie": 0.41,
+   "Kids": 0.74,
+   "T-shirt": 1.62
+  },
+  {
+   "month": 7,
+   "Accessories": 1.02,
+   "Bottoms": 0.88,
+   "Hoodie": 0.33,
+   "Kids": 0.74,
+   "T-shirt": 1.6
+  },
+  {
+   "month": 8,
+   "Accessories": 1.04,
+   "Bottoms": 1.09,
+   "Hoodie": 0.64,
+   "Kids": 1.68,
+   "T-shirt": 1.49
+  },
+  {
+   "month": 9,
+   "Accessories": 0.87,
+   "Bottoms": 0.98,
+   "Hoodie": 0.98,
+   "Kids": 1.29,
+   "T-shirt": 0.85
+  },
+  {
+   "month": 10,
+   "Accessories": 0.71,
+   "Bottoms": 0.94,
+   "Hoodie": 1.46,
+   "Kids": 0.87,
+   "T-shirt": 0.67
+  },
+  {
+   "month": 11,
+   "Accessories": 1.35,
+   "Bottoms": 0.93,
+   "Hoodie": 2.0,
+   "Kids": 1.11,
+   "T-shirt": 0.71
+  },
+  {
+   "month": 12,
+   "Accessories": 1.58,
+   "Bottoms": 1.02,
+   "Hoodie": 1.78,
+   "Kids": 1.39,
+   "T-shirt": 0.68
+  }
+ ],
+ "peak_month_by_category": {
+  "Accessories": 12,
+  "Bottoms": 6,
+  "Hoodie": 11,
+  "Kids": 8,
+  "T-shirt": 6
+ },
+ "inventory_stores": [
+  {
+   "store": "QR Store 03",
+   "city": "Almaty",
+   "low_positions": 41,
+   "zero_positions": 6,
+   "positions": 140
+  },
+  {
+   "store": "QR Store 01",
+   "city": "Almaty",
+   "low_positions": 40,
+   "zero_positions": 8,
+   "positions": 140
+  },
+  {
+   "store": "QR Store 09",
+   "city": "Aktobe",
+   "low_positions": 39,
+   "zero_positions": 5,
+   "positions": 140
+  },
+  {
+   "store": "QR Store 12",
+   "city": "Oskemen",
+   "low_positions": 39,
+   "zero_positions": 7,
+   "positions": 140
+  },
+  {
+   "store": "QR Store 08",
+   "city": "Karaganda",
+   "low_positions": 36,
+   "zero_positions": 9,
+   "positions": 140
+  },
+  {
+   "store": "QR Store 05",
+   "city": "Astana",
+   "low_positions": 34,
+   "zero_positions": 10,
+   "positions": 140
+  },
+  {
+   "store": "QR Store 11",
+   "city": "Pavlodar",
+   "low_positions": 34,
+   "zero_positions": 6,
+   "positions": 140
+  },
+  {
+   "store": "QR Store 02",
+   "city": "Almaty",
+   "low_positions": 33,
+   "zero_positions": 4,
+   "positions": 140
+  },
+  {
+   "store": "QR Store 06",
+   "city": "Astana",
+   "low_positions": 29,
+   "zero_positions": 5,
+   "positions": 140
+  },
+  {
+   "store": "QR Store 04",
+   "city": "Almaty",
+   "low_positions": 28,
+   "zero_positions": 5,
+   "positions": 140
+  },
+  {
+   "store": "QR Store 10",
+   "city": "Atyrau",
+   "low_positions": 27,
+   "zero_positions": 6,
+   "positions": 140
+  },
+  {
+   "store": "QR Store 07",
+   "city": "Shymkent",
+   "low_positions": 22,
+   "zero_positions": 4,
+   "positions": 140
+  }
+ ],
+ "low_stock_products": [
+  {
+   "product": "Hoodie Zip",
+   "category": "Hoodie",
+   "low_positions": 32,
+   "zero_positions": 9,
+   "on_hand": 571
+  },
+  {
+   "product": "T-shirt Print A",
+   "category": "T-shirt",
+   "low_positions": 34,
+   "zero_positions": 8,
+   "on_hand": 629
+  },
+  {
+   "product": "T-shirt Oversize",
+   "category": "T-shirt",
+   "low_positions": 24,
+   "zero_positions": 8,
+   "on_hand": 632
+  },
+  {
+   "product": "Hoodie Heavy",
+   "category": "Hoodie",
+   "low_positions": 36,
+   "zero_positions": 7,
+   "on_hand": 550
+  },
+  {
+   "product": "Hoodie Basic",
+   "category": "Hoodie",
+   "low_positions": 29,
+   "zero_positions": 6,
+   "on_hand": 602
+  },
+  {
+   "product": "Joggers",
+   "category": "Bottoms",
+   "low_positions": 28,
+   "zero_positions": 6,
+   "on_hand": 488
+  },
+  {
+   "product": "T-shirt Print B",
+   "category": "T-shirt",
+   "low_positions": 27,
+   "zero_positions": 5,
+   "on_hand": 611
+  },
+  {
+   "product": "T-shirt Classic",
+   "category": "T-shirt",
+   "low_positions": 27,
+   "zero_positions": 4,
+   "on_hand": 620
+  },
+  {
+   "product": "Trousers Straight",
+   "category": "Bottoms",
+   "low_positions": 27,
+   "zero_positions": 4,
+   "on_hand": 484
+  },
+  {
+   "product": "Kids Hoodie",
+   "category": "Kids",
+   "low_positions": 23,
+   "zero_positions": 4,
+   "on_hand": 326
+  },
+  {
+   "product": "Sweatshirt Crew",
+   "category": "Hoodie",
+   "low_positions": 32,
+   "zero_positions": 3,
+   "on_hand": 606
+  },
+  {
+   "product": "Kids Joggers",
+   "category": "Kids",
+   "low_positions": 21,
+   "zero_positions": 3,
+   "on_hand": 352
+  },
+  {
+   "product": "Shorts",
+   "category": "Bottoms",
+   "low_positions": 28,
+   "zero_positions": 2,
+   "on_hand": 471
+  },
+  {
+   "product": "Kids T-shirt",
+   "category": "Kids",
+   "low_positions": 18,
+   "zero_positions": 2,
+   "on_hand": 392
+  },
+  {
+   "product": "Tote Bag",
+   "category": "Accessories",
+   "low_positions": 10,
+   "zero_positions": 2,
+   "on_hand": 108
+  },
+  {
+   "product": "Cap",
+   "category": "Accessories",
+   "low_positions": 6,
+   "zero_positions": 2,
+   "on_hand": 113
+  }
+ ]
+}
