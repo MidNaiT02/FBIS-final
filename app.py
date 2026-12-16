@@ -4,6 +4,7 @@ All supplied business data and demo accounts are synthetic.
 """
 from __future__ import annotations
 
+import time
 import hashlib
 import hmac
 import json
@@ -30,6 +31,8 @@ USERS = {
     **{f"store{i:02d}": dict(password=f"store{i:02d}", role="store", store_id=i) for i in range(1, 13)},
 }
 TOKENS: dict[str, dict] = {}
+FAILS: dict[str, list] = {}
+SESSION_SECONDS = 8 * 3600
 NEXT = {"new": "packed", "packed": "shipped", "shipped": "delivered"}
 
 
@@ -120,6 +123,8 @@ def migrate():
         account_id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL UNIQUE,
         password_hash TEXT NOT NULL, customer_id INTEGER NOT NULL UNIQUE REFERENCES Customers(customer_id),
         created_at TEXT NOT NULL)""")
+    c.execute("""CREATE TABLE IF NOT EXISTS DeliveryDetails(
+        order_id INTEGER PRIMARY KEY, recipient TEXT NOT NULL, phone TEXT NOT NULL, city TEXT NOT NULL, address TEXT NOT NULL)""")
     c.execute("""CREATE TABLE IF NOT EXISTS Suppliers(
         supplier_id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, city TEXT NOT NULL,
         delivery_days INTEGER NOT NULL CHECK(delivery_days>0), contact TEXT, active INTEGER NOT NULL DEFAULT 1)""")
@@ -253,7 +258,8 @@ def migrate():
 def auth(authorization: Optional[str] = Header(None)):
     raw = (authorization or "").strip()
     tok = raw[7:] if raw.lower().startswith("bearer ") else ""
-    if tok not in TOKENS:
+    if tok not in TOKENS or TOKENS[tok]["expires"] < time.time():
+        TOKENS.pop(tok, None)
         raise HTTPException(401, "Please log in")
     return TOKENS[tok]
 
@@ -270,6 +276,9 @@ class Login(BaseModel):
 
 @app.post("/api/login")
 def login(b: Login):
+    recent = [t for t in FAILS.get(b.username, []) if time.time() - t < 300]
+    if len(recent) >= 5:
+        raise HTTPException(429, "Too many attempts. Try again in 5 minutes")
     u = USERS.get(b.username)
     if u and secrets.compare_digest(u["password"], b.password):
         user = dict(username=b.username, role=u["role"], store_id=u["store_id"], customer_id=None)
@@ -280,11 +289,31 @@ def login(b: Login):
                                WHERE ca.username=?""", (b.username,)).fetchone()
         c.close()
         if not account or not password_matches(b.password, account["password_hash"]):
+            FAILS[b.username] = recent + [time.time()]
             raise HTTPException(401, "Wrong username or password")
         user = dict(username=account["username"], role="customer", store_id=None, customer_id=account["customer_id"])
     tok = secrets.token_urlsafe(32)
-    TOKENS[tok] = user
-    return dict(token=tok, username=user["username"], role=user["role"], store_id=user["store_id"], customer_id=user["customer_id"])
+    FAILS.pop(b.username, None)
+    TOKENS[tok] = dict(user, expires=time.time() + SESSION_SECONDS)
+    group = user["role"] if user["role"] in ("customer", "manager") else "staff"
+    return dict(role_group=group, token=tok, username=user["username"], role=user["role"], store_id=user["store_id"], customer_id=user["customer_id"])
+
+
+@app.post("/api/logout")
+def logout(authorization: Optional[str] = Header(None), u=Depends(auth)):
+    TOKENS.pop(authorization.strip()[7:], None)
+    return dict(ok=True)
+
+
+@app.get("/api/me")
+def me(u=Depends(auth)):
+    need(u, "customer")
+    c = db()
+    row = dict(c.execute("SELECT name,phone,city FROM Customers WHERE customer_id=?", (u["customer_id"],)).fetchone())
+    segment, _ = customer_segment(c, u["customer_id"])
+    p = c.execute("SELECT MAX(discount_pct) FROM Promotions WHERE segment=? AND active=1", (segment,)).fetchone()[0]
+    c.close()
+    return dict(row, segment=segment, discount_pct=p or 0)
 
 
 class Register(BaseModel):
@@ -302,10 +331,8 @@ def register(b: Register):
         c.execute("BEGIN IMMEDIATE")
         existing = c.execute("SELECT customer_id FROM Customers WHERE phone=?", (b.phone,)).fetchone()
         if existing:
-            cid = existing["customer_id"]
-            c.execute("UPDATE Customers SET name=?,city=? WHERE customer_id=?", (b.name, b.city, cid))
-        else:
-            cid = c.execute("INSERT INTO Customers(name,phone,city,created_at) VALUES(?,?,?,?)", (b.name, b.phone, b.city, now())).lastrowid
+            raise sqlite3.IntegrityError("phone already belongs to a customer")
+        cid = c.execute("INSERT INTO Customers(name,phone,city,created_at) VALUES(?,?,?,?)", (b.name, b.phone, b.city, now())).lastrowid
         c.execute("INSERT INTO CustomerAccounts(username,password_hash,customer_id,created_at) VALUES(?,?,?,?)",
                   (b.username, password_hash(b.password), cid, now()))
         audit(c, b.username, "customer_registered", f"customer {cid}")
@@ -322,13 +349,14 @@ def register(b: Register):
 def catalog(u=Depends(auth)):
     c = db()
     prods = [dict(r) for r in c.execute("SELECT product_id,name,category,price FROM Products ORDER BY category,name")]
-    vars_ = [dict(r) for r in c.execute("SELECT variant_id,product_id,size,colour FROM ProductVariants ORDER BY product_id,variant_id")]
+    vars_ = [dict(r) for r in c.execute("SELECT variant_id,product_id,size,colour,(SELECT COALESCE(MAX(stock_qty),0) FROM Inventory i WHERE i.variant_id=ProductVariants.variant_id) AS available FROM ProductVariants ORDER BY product_id,variant_id")]
     c.close()
     return dict(products=prods, variants=vars_)
 
 
 @app.get("/api/stock")
 def stock(variant_id: int, u=Depends(auth)):
+    need(u, "store", "manager", "operator")
     c = db()
     q = """SELECT s.store_id,s.name,s.city,i.stock_qty,i.reorder_level FROM Inventory i
            JOIN Stores s ON s.store_id=i.store_id WHERE i.variant_id=?"""
@@ -353,6 +381,7 @@ class NewOrder(BaseModel):
     city: str = Field(default="Almaty", min_length=2, max_length=60)
     variant_id: Optional[int] = None
     quantity: int = Field(default=1, ge=1, le=20)
+    address: Optional[str] = Field(default=None, min_length=5, max_length=200)
     items: list[CartLine] = Field(default_factory=list, max_length=20)
 
 
@@ -379,6 +408,8 @@ def create_order(b: NewOrder, u=Depends(auth)):
             cu = c.execute("SELECT customer_id,name,phone,city FROM Customers WHERE customer_id=?", (u["customer_id"],)).fetchone()
             cid, customer_name, phone = cu["customer_id"], cu["name"], cu["phone"]
             city = cu["city"]
+            if not b.address:
+                raise HTTPException(422, "Enter a delivery address")
         else:
             if not b.customer_name or not b.phone:
                 raise HTTPException(422, "Customer name and phone are required for staff orders")
@@ -431,6 +462,8 @@ def create_order(b: NewOrder, u=Depends(auth)):
             record_stock_movement(c, store_id=best["store_id"], variant_id=vid,
                 movement_type="sale_reservation", quantity_delta=-qty, stock_before=before,
                 stock_after=left, reference_type="order", reference_id=oid, user=u["username"])
+        if b.address:
+            c.execute("INSERT INTO DeliveryDetails VALUES(?,?,?,?,?)", (oid, b.customer_name or customer_name, b.phone or phone, b.city if "city" in b.model_fields_set else city, b.address))
         log_order_event(c, oid, "created", None, "new", u["username"], f"assigned to store {best['store_id']}, payment {pay_status}")
         if pay_status == "paid":
             c.execute("INSERT INTO Payments(order_id,method,status,amount,paid_at) VALUES(?,?,?,?,?)", (oid, "staff_demo", "paid", total, now()))
@@ -456,10 +489,11 @@ def orders(status: Optional[str] = None, u=Depends(auth)):
     need(u, "operator", "manager", "store")
     c = db()
     q = """SELECT o.order_id,o.status,o.payment_status,o.payment_method,o.created_at,o.packed_at,o.shipped_at,o.delivered_at,
-        o.total,o.discount_amount,o.promo_code,o.store_id,s.name AS store,cu.name AS customer,cu.phone,
+        o.total,o.discount_amount,o.promo_code,o.store_id,d.address,d.city AS delivery_city,d.recipient,d.phone AS delivery_phone,s.name AS store,cu.name AS customer,cu.phone,
         oi.order_item_id,oi.quantity,p.name AS product,v.size,v.colour,
         (SELECT reason FROM Returns r WHERE r.order_item_id=oi.order_item_id) AS return_reason
         FROM Orders o JOIN Stores s ON s.store_id=o.store_id JOIN Customers cu ON cu.customer_id=o.customer_id
+        LEFT JOIN DeliveryDetails d ON d.order_id=o.order_id
         JOIN OrderItems oi ON oi.order_id=o.order_id JOIN ProductVariants v ON v.variant_id=oi.variant_id JOIN Products p ON p.product_id=v.product_id
         WHERE o.channel='online'"""
     args = []
@@ -478,10 +512,11 @@ def my_orders(u=Depends(auth)):
     need(u, "customer")
     c = db()
     rows = [dict(r) for r in c.execute("""SELECT o.order_id,o.status,o.payment_status,o.payment_method,o.created_at,o.packed_at,o.shipped_at,o.delivered_at,
-        o.total,o.discount_amount,o.promo_code,s.name AS store,s.city AS store_city,
+        o.total,o.discount_amount,o.promo_code,s.name AS store,s.city AS store_city,d.address,d.city AS delivery_city,d.recipient,
         p.name AS product,v.size,v.colour,oi.quantity
         FROM Orders o JOIN Stores s ON s.store_id=o.store_id JOIN OrderItems oi ON oi.order_id=o.order_id
         JOIN ProductVariants v ON v.variant_id=oi.variant_id JOIN Products p ON p.product_id=v.product_id
+        LEFT JOIN DeliveryDetails d ON d.order_id=o.order_id
         WHERE o.customer_id=? AND o.channel='online' ORDER BY o.order_id DESC LIMIT 50""", (u["customer_id"],))]
     c.close()
     return rows
