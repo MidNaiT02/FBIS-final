@@ -14,16 +14,16 @@
 
   /* Amber accent family */
   --amber-100: #FFE7C2;
-  --hex-300: #FFC97A;
-  --hex-500: #F2A65A;
-  --hex-700: #C67C33;
+  --amber-300: #FFC97A;
+  --amber-500: #F2A65A;
+  --amber-700: #C67C33;
   --teal-deep: #0F2A33;
   --teal-mid: #1C4A57;
 
   /* Rose accent family */
   --rose-300: #FF7AB8;
-  --shim-500: #FF2E88;
-  --shim-700: #B01B5E;
+  --rose-500: #FF2E88;
+  --rose-700: #B01B5E;
   --violet-500: #8B5CF6;
   --acid-400: #9BE564;
 
@@ -35,8 +35,8 @@
   --text-primary: var(--paper-100);
   --text-secondary: #C8C0B5;
   --text-muted: #AAA193;
-  --accent-warm: var(--hex-500);
-  --accent-cool: var(--shim-500);
+  --accent-warm: var(--amber-500);
+  --accent-cool: var(--rose-500);
   --border-hairline: rgba(233,228,218,.16);
   --border-strong: rgba(233,228,218,.32);
   --success: #9BE5B5;
