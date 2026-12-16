@@ -139,8 +139,10 @@ with TestClient(A.app) as c:
     assert promo_order.json()["promo_code"] == "LOYAL10" and promo_order.json()["discount_amount"] > 0
     crm = c.get("/api/crm/segments", headers=manager)
     assert crm.status_code == 200 and crm.json()["promotion"]["code"] == "LOYAL10"
-    assert sum(crm.json()["summary"].values()) == counts["Customers"]
-    assert len(crm.json()["customers"]) == min(100, counts["Customers"])
+    with sqlite3.connect(tmp) as con:
+        current_customer_count = con.execute("SELECT COUNT(*) FROM Customers").fetchone()[0]
+    assert sum(crm.json()["summary"].values()) == current_customer_count
+    assert len(crm.json()["customers"]) == min(100, current_customer_count)
     assert crm.json()["customer_list_limit"] == 100
 
     # Supply chain: suggestions, purchase order and goods receipt update stock.
