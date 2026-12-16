@@ -4,6 +4,7 @@ All supplied business data and demo accounts are synthetic.
 """
 from __future__ import annotations
 
+import base64
 import time
 import hashlib
 import hmac
@@ -51,9 +52,35 @@ USERS = {
     **{f"store{i:02d}": dict(password=f"store{i:02d}", role="store", store_id=i) for i in range(1, 13)},
 }
 TOKENS: dict[str, dict] = {}
+REVOKED_TOKENS: set[str] = set()
+SESSION_SECRET = os.environ.get("QR_SESSION_SECRET", "qr-fbis-demo-signing-key-v1").encode()
 FAILS: dict[str, list] = {}
 SESSION_SECONDS = 8 * 3600
 NEXT = {"new": "packed", "packed": "shipped", "shipped": "delivered"}
+
+
+def _sign_token(payload: dict) -> str:
+    raw = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode()
+    body = base64.urlsafe_b64encode(raw).decode().rstrip("=")
+    sig = hmac.new(SESSION_SECRET, body.encode(), hashlib.sha256).hexdigest()
+    return f"{body}.{sig}"
+
+
+def _verify_token(tok: str) -> Optional[dict]:
+    if "." not in tok or tok in REVOKED_TOKENS:
+        return None
+    try:
+        body, sig = tok.rsplit(".", 1)
+        expected = hmac.new(SESSION_SECRET, body.encode(), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(sig, expected):
+            return None
+        padded = body + "=" * (-len(body) % 4)
+        payload = json.loads(base64.urlsafe_b64decode(padded.encode()).decode())
+        if payload.get("expires", 0) < time.time():
+            return None
+        return payload
+    except Exception:
+        return None
 
 
 def db():
@@ -304,10 +331,13 @@ def migrate():
 def auth(authorization: Optional[str] = Header(None)):
     raw = (authorization or "").strip()
     tok = raw[7:] if raw.lower().startswith("bearer ") else ""
-    if tok not in TOKENS or TOKENS[tok]["expires"] < time.time():
+    if not tok or tok in REVOKED_TOKENS:
+        raise HTTPException(401, "Please log in")
+    session = TOKENS.get(tok) or _verify_token(tok)
+    if not session or session.get("expires", 0) < time.time():
         TOKENS.pop(tok, None)
         raise HTTPException(401, "Please log in")
-    return TOKENS[tok]
+    return session
 
 
 def need(user, *roles):
@@ -338,16 +368,20 @@ def login(b: Login):
             FAILS[b.username] = recent + [time.time()]
             raise HTTPException(401, "Wrong username or password")
         user = dict(username=account["username"], role="customer", store_id=None, customer_id=account["customer_id"])
-    tok = secrets.token_urlsafe(32)
+    session_payload = dict(user, expires=time.time() + SESSION_SECONDS, jti=secrets.token_hex(8))
+    tok = _sign_token(session_payload)
     FAILS.pop(b.username, None)
-    TOKENS[tok] = dict(user, expires=time.time() + SESSION_SECONDS)
+    TOKENS[tok] = session_payload
     group = user["role"] if user["role"] in ("customer", "manager") else "staff"
     return dict(role_group=group, token=tok, username=user["username"], role=user["role"], store_id=user["store_id"], customer_id=user["customer_id"])
 
 
 @app.post("/api/logout")
 def logout(authorization: Optional[str] = Header(None), u=Depends(auth)):
-    TOKENS.pop(authorization.strip()[7:], None)
+    tok = (authorization or "").strip()[7:]
+    TOKENS.pop(tok, None)
+    if tok:
+        REVOKED_TOKENS.add(tok)
     return dict(ok=True)
 
 

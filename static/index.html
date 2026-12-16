@@ -601,8 +601,13 @@ let revealObserver = null;
 function observeReveals(){
   if(reduceMotion.matches){document.querySelectorAll('#main .card,#main .kpi,#main .product,#main .shop-hero').forEach(el=>el.classList.add('is-visible'));return}
   if(!('IntersectionObserver' in window)){document.querySelectorAll('#main .card,#main .kpi,#main .product,#main .shop-hero').forEach(el=>el.classList.add('is-visible'));return}
-  if(!revealObserver) revealObserver=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting){entry.target.classList.add('is-visible');revealObserver.unobserve(entry.target)}}),{threshold:.08,rootMargin:'0px 0px -24px 0px'});
-  document.querySelectorAll('#main .card:not(.reveal-ready),#main .kpi:not(.reveal-ready),#main .product:not(.reveal-ready),#main .shop-hero:not(.reveal-ready)').forEach(el=>{el.classList.add('reveal-ready');revealObserver.observe(el)});
+  if(!revealObserver) revealObserver=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting){entry.target.classList.add('is-visible');revealObserver.unobserve(entry.target)}}),{threshold:0,rootMargin:'0px'});
+  document.querySelectorAll('#main .card:not(.reveal-ready),#main .kpi:not(.reveal-ready),#main .product:not(.reveal-ready),#main .shop-hero:not(.reveal-ready)').forEach(el=>{
+    el.classList.add('reveal-ready');
+    const r=el.getBoundingClientRect();
+    if((r.top<window.innerHeight&&r.bottom>0)||r.height>window.innerHeight*.6){el.classList.add('is-visible');}
+    else{revealObserver.observe(el);}
+  });
 }
 let motionFrame=0;
 function updateScrollEffects(){
