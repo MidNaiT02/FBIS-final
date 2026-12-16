@@ -22,7 +22,10 @@ from pydantic import BaseModel, Field
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 DB = os.environ.get("QR_DB", os.path.join(BASE, "data", "qazaq_republic.db"))
-P0, P1 = os.environ.get("QR_P0", "2025-12-01"), os.environ.get("QR_P1", "2026-12-01")
+# Keep a reproducible historical start while extending the reporting end through today.
+# QR_P0 / QR_P1 can override the default reporting window for a fixed assessment period.
+P0 = os.environ.get("QR_P0", "2025-12-01")
+P1 = os.environ.get("QR_P1", (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%d"))
 app = FastAPI(title="Qazaq Republic Information System", version="2.1")
 
 USERS = {
