@@ -240,6 +240,43 @@ with TestClient(A.app) as c:
         ON m.store_id=i.store_id AND m.variant_id=i.variant_id WHERE COALESCE(m.q,0)!=i.stock_qty""").fetchone()[0]
     assert ledger_mismatches == 0, ledger_mismatches
     con.close()
+    # BI dashboard (Abdulaziz): four KPIs from SQLite that react to new transactions.
+    assert c.get("/api/bi/dashboard", headers=operator).status_code == 403
+    assert c.get("/api/bi/dashboard?period=7y", headers=manager).status_code == 422
+    def bi(period="all"):
+        r = c.get(f"/api/bi/dashboard?period={period}", headers=manager)
+        assert r.status_code == 200, r.text
+        return r.json(), {k["key"]: k for k in r.json()["kpis"]}
+    bi_before, k0 = bi()
+    assert list(k0) == ["total_revenue", "total_orders", "average_order_value", "low_stock_products"]
+    assert all(k["decision"] and k["formula"] for k in k0.values())
+    con = sqlite3.connect(tmp)
+    db_rev, db_orders = con.execute("SELECT SUM(total), COUNT(*) FROM Orders WHERE status!='cancelled' AND payment_status='paid'").fetchone()
+    db_low = con.execute("""SELECT COUNT(DISTINCT v.product_id) FROM Inventory i JOIN ProductVariants v ON v.variant_id=i.variant_id
+                            WHERE i.stock_qty<=i.reorder_level""").fetchone()[0]
+    con.close()
+    assert k0["total_revenue"]["value"] == db_rev and k0["total_orders"]["value"] == db_orders
+    assert k0["average_order_value"]["value"] == round(db_rev / db_orders) and k0["low_stock_products"]["value"] == db_low
+    assert bi_before["trend"] and bi_before["products"] and bi_before["categories"] and bi_before["inventory_stores"]
+    live = c.post("/api/orders", headers=buyer, json={"address": "Abay 1", "items": [{"variant_id": variant_id, "quantity": 1}]}).json()
+    _, k1 = bi()
+    assert k1["total_revenue"]["value"] == db_rev, "an unpaid checkout must not count as revenue"
+    assert c.post(f"/api/orders/{live['order_id']}/pay", headers=buyer, json={"address": "Abay 1", "method": "card"}).status_code == 200
+    bi_after, k2 = bi()
+    assert k2["total_revenue"]["value"] == db_rev + live["total"] and k2["total_orders"]["value"] == db_orders + 1
+    assert bi_after["data_version"] != bi_before["data_version"]
+    _, k12 = bi("12m")
+    assert k12["total_revenue"]["change_pct"] is not None and k12["total_orders"]["value"] <= k2["total_orders"]["value"]
+
+    # AI forecast: same model as forecast.py, validated against baselines, with purchasing guidance.
+    fj = c.get("/api/ai/forecast", headers=manager).json()
+    assert {f["horizon_week"] for f in fj["forecast"]} == {1, 2, 3, 4} and len(fj["total"]) == 4
+    assert all(f["lower80"] <= f["forecast_units"] <= f["upper80"] for f in fj["forecast"])
+    assert [h["horizon_weeks"] for h in fj["horizons"]] == [1, 2, 3, 4]
+    assert fj["metrics"]["mae_model"] < fj["metrics"]["mae_naive"], fj["metrics"]
+    assert {r["category"] for r in fj["recommendations"]} >= set(fj["categories"])
+    assert all(r["action"] for r in fj["recommendations"])
+    assert c.get("/api/ai/forecast", headers=customer_demo).status_code == 403
     assert c.post("/api/backup", headers=manager).status_code == 200
     assert c.get("/", headers=manager).status_code == 200
 

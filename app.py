@@ -984,7 +984,7 @@ def ai_forecast(u=Depends(auth)):
                     "same week last year", "week-of-year seasonality (sin/cos)", "category"],
                     training_weeks=res["metrics"]["weeks"], horizon_weeks=4, data_through=res["data_through"],
                     excluded_recent_weeks=res["info"]["excluded_recent_weeks"], trained_at=trained_at,
-                    metrics=res["metrics"], horizons=res["horizons"], forecast=res["forecast"], total=res["total"],
+                    categories=res["categories"], metrics=res["metrics"], horizons=res["horizons"], forecast=res["forecast"], total=res["total"],
                     history=res["history"], coefficients=res["coefficients"],
                     recommendations=_purchasing_recommendations(c, res),
                     note="Forecast is an estimate from historical simulated order data, not a guaranteed sales target. "
