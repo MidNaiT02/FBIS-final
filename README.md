@@ -37,18 +37,18 @@ A customer can also create an account from the sign-in page. Do not reuse these 
 | E-commerce | Responsive customer catalogue, cart, customer registration, simulated card/wallet payment and personal order tracking. |
 | Users and roles | Customer, operator, store staff and manager roles. Each role has a distinct set of screens and API permissions. |
 | BI | Manager KPIs, monthly online revenue-share view, top products and store inventory-pressure table. KPI cards include the decision they support. |
-| AI | Four-week, category-level demand forecast using Ridge regression with lag, moving-average and seasonal features. The dashboard shows model validation metrics. |
+| AI | Four-week, category-level demand forecast recalculated from delivered order lines in SQLite. Rolling-origin validation compares four-week Ridge forecasts with a seasonal-naive baseline; an inferior model is not presented as an improvement. |
 | Audit and backup | Recent business-action audit log and manager-triggered SQLite backup. |
 | ERP sales and stock ledger | Live paid-sales/pending-checkout totals plus a stock movement ledger that records before/after quantities for every app-managed stock change. |
 
 
 ## 2A. Qazaq Republic visual experience
 
-The active application frontend is `static/index.html`, served by the existing FastAPI app. It has been adapted into an editorial retail experience with a hand-made ink/paper layer and restrained cinematic amber/shimmer lighting. The customer landing page introduces the collection and role-based access; after authentication, the original customer, store and manager workflows remain connected to the same `/api/*` endpoints.
+The active application frontend is `static/index.html`, served by the existing FastAPI app. It has been adapted into an editorial retail experience with a hand-made ink/paper layer and restrained amber/rose lighting. The customer landing page introduces the collection and role-based access; after authentication, the original customer, store and manager workflows remain connected to the same `/api/*` endpoints.
 
 Frontend styling is split into `static/tokens.css` (single source of truth for palette, typography, spacing and motion) and `static/globals.css` (responsive layout and reusable visual components). `static/og-qazaq-republic.svg` is the custom social preview image. Dynamic `/robots.txt` and `/sitemap.xml` routes are also provided. Product artwork is a decorative CSS placeholder because no real product photography was supplied; product names, categories, variants and prices come from the database API.
 
-See [DESIGN.md](DESIGN.md) for the design-system mapping and [FRONTEND_ACCEPTANCE.md](FRONTEND_ACCEPTANCE.md) for the six adapted stages, measured text contrast and the remaining browser/Lighthouse checks.
+See [DESIGN.md](DESIGN.md) for the design-system mapping and [FRONTEND_ACCEPTANCE.md](FRONTEND_ACCEPTANCE.md) for 19 static acceptance tests, measured text contrast and the remaining browser/Lighthouse checks.
 
 ## 3. Main user journey for the defence
 
@@ -76,7 +76,7 @@ python business_case.py
 python forecast.py
 ```
 
-`test_app.py` runs integration checks against a temporary database copy. It covers role permissions, multi-item order aggregation, deferred payment/refund states, CRM segment totals, supplier choice, purchase-order receipt, inventory movement ledger, live ERP sales totals, SQLite-backed AI output, KPIs, audit and backup. The frontend acceptance suite checks responsive layout, accessibility hooks and key UI flows. `validate_database.py` checks table row minimums, SQLite integrity, foreign keys, order totals and stock-ledger reconciliation.
+`test_app.py` runs integration checks against a temporary database copy. It covers role permissions, multi-item order aggregation, deferred payment/refund states, CRM segment totals, supplier choice, purchase-order receipt, inventory movement ledger, live ERP sales totals, SQLite-backed AI output, KPIs, audit and backup. The frontend acceptance suite checks responsive layout, accessibility hooks and key UI flows. `validate_database.py` checks table row minimums, SQLite integrity, foreign keys, customer/order chronology, payment-ledger consistency, order totals and stock-ledger reconciliation.
 
 For the database model, entity definitions, keys, relationships, indexes and ERP integrity rules, see [DATABASE_DESIGN.md](DATABASE_DESIGN.md). The live endpoints are `GET /api/erp/summary` and `GET /api/inventory/movements`. `data/erp_queries.sql` contains reusable SQL for row counts, stock totals, sales totals and ledger checks. Abilkaiyr's presentation notes are in `ABILKAIYR_DEFENSE_NOTES.md`.
 
@@ -89,7 +89,7 @@ To rebuild the generated historical data from scratch, run `python data.py` from
 - All historical operational and customer data are simulated. KPI values are suitable for demonstrating calculations, not for claims about actual company performance.
 - The payment flow is a test-mode status change only; no payment provider is connected and no money is charged.
 - Supplier contact details are placeholder email addresses. Supplier lead times are assumptions in the demo dataset.
-- The AI forecast is an estimate from historical synthetic weekly demand. It is not a guaranteed sales target and does not automatically create purchase orders.
+- The AI forecast is recalculated from delivered order lines in the shared SQLite database. It uses rolling-origin validation against a seasonal-naive baseline, remains an estimate and does not automatically create purchase orders.
 - Low-stock warnings are in-app; push, SMS and email notifications are not connected.
 - Backups are manager-triggered/manual. A daily schedule requires an external scheduler and is not configured.
 - Courier, payment-provider, messaging and external marketplace integrations are not implemented.
@@ -97,10 +97,10 @@ To rebuild the generated historical data from scratch, run `python data.py` from
 
 ## 6. Submission files
 
-- `EXAM_PRESENTATION.pptx` — three-slide company, competitor and 12-month rollout presentation.
+- `EXAM_PRESENTATION.pptx` — three-slide company, direct apparel competitor and one-store pilot presentation. Rebuild the corrected deck after pulling the audit branch with `python build_presentation.py`.
 - `TEAM_CONTRIBUTIONS.md` — one-page contribution allocation for five members.
 - `DEMO_RUNBOOK.md` — 10-minute demo route.
-- `BUSINESS_CASE_SUMMARY.md` — illustrative financial case and assumptions.
+- `BUSINESS_CASE_SUMMARY.md` — illustrative one-store pilot budget; no ROI/payback is claimed without verified inputs.
 - `DATABASE_DESIGN.md` — database data dictionary, ERD relationships, constraints, transactions and SQL examples.
 - `ABILKAIYR_DEFENSE_NOTES.md` — Data & ERP ownership, demonstration steps, defence speech and likely questions.
 - `DESIGN.md` — Qazaq Republic design-system and component mapping.

@@ -63,13 +63,14 @@ with TestClient(A.app) as c:
     catalog = c.get("/api/catalog", headers=operator).json()
     variant_id = catalog["variants"][0]["variant_id"]
     stock_rows = c.get(f"/api/stock?variant_id={variant_id}", headers=operator).json()
-    best = stock_rows[0]
+    best_stock = max(row["stock_qty"] for row in stock_rows)
     r = c.post("/api/orders", headers=operator, json={"customer_name": "Test User", "phone": "+77001112233",
                                                        "city": "Almaty", "variant_id": variant_id, "quantity": 1})
     assert r.status_code == 200, r.text
     staff_order = r.json()
-    assert staff_order["store_id"] == best["store_id"]
-    assert staff_order["stock_left"] == best["stock_qty"] - 1
+    assigned_stock = next(row for row in stock_rows if row["store_id"] == staff_order["store_id"])
+    assert assigned_stock["stock_qty"] == best_stock
+    assert staff_order["stock_left"] == assigned_stock["stock_qty"] - 1
     assert staff_order["payment_status"] == "paid"
     assert c.patch(f"/api/orders/{staff_order['order_id']}/status", headers=operator,
                    json={"status": "packed"}).status_code == 403
@@ -138,8 +139,10 @@ with TestClient(A.app) as c:
     assert promo_order.json()["promo_code"] == "LOYAL10" and promo_order.json()["discount_amount"] > 0
     crm = c.get("/api/crm/segments", headers=manager)
     assert crm.status_code == 200 and crm.json()["promotion"]["code"] == "LOYAL10"
-    assert sum(crm.json()["summary"].values()) == counts["Customers"]
-    assert len(crm.json()["customers"]) == min(100, counts["Customers"])
+    with sqlite3.connect(tmp) as con:
+        current_customer_count = con.execute("SELECT COUNT(*) FROM Customers").fetchone()[0]
+    assert sum(crm.json()["summary"].values()) == current_customer_count
+    assert len(crm.json()["customers"]) == min(100, current_customer_count)
     assert crm.json()["customer_list_limit"] == 100
 
     # Supply chain: suggestions, purchase order and goods receipt update stock.
@@ -238,7 +241,7 @@ with TestClient(A.app) as c:
     assert forecast.json()["history_source"] == "SQLite Orders + OrderItems"
     assert forecast.json()["metrics"]["horizon_weeks"] == 4
     assert len(forecast.json()["forecast"]) >= 4
-    assert {row["category"] for row in forecast.json()["forecast"]} >= {"Outerwear"}
+    assert {row["category"] for row in forecast.json()["forecast"]} >= {"T-shirt", "Hoodie", "Bottoms"}
 
     # Dashboard KPI definitions, returns and cancellation stock restoration.
     assert c.get("/api/kpis", headers=operator).status_code == 403
