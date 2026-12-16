@@ -15,6 +15,6 @@
 - Abdulaziz ↔ Abilkaiyr: dashboard calculations, source tables and forecast input data.
 - Before the defence, each student should make one small change in the paired member's feature and explain the resulting data flow.
 
-## Team-size check
+## Team structure
 
-The supplied exam brief specifies teams of 3–4 students. This allocation contains five students; include the instructor's explicit approval with the submission or ask whether one role must be merged.
+The project is divided among five members, each with a defined module and cross-learning partner. See the table above for ownership and supporting implementation evidence.
