@@ -1137,7 +1137,9 @@ def kpis(u=Depends(auth)):
 # the next refresh.
 # --------------------------------------------------------------------------------------------
 COMPLETED_SALE = "o.status!='cancelled' AND o.payment_status='paid'"
-BI_PERIODS = {"all": None, "12m": 365, "90d": 90, "30d": 30}
+# "fy" = the reporting year used in the written analysis and the presentation: it starts at P0 and runs to the
+# latest order, so it shows the same figures as the slides plus any order placed during the live demo.
+BI_PERIODS = {"fy": "report-year", "all": None, "12m": 365, "90d": 90, "30d": 30}
 KPI_DEFINITIONS = {
     "total_revenue": dict(label="Total revenue", unit="KZT",
         formula="SUM(order total after discounts) for completed sales: paid and not cancelled",
@@ -1160,6 +1162,11 @@ def _bi_window(c, period):
     last = c.execute("SELECT MAX(created_at) FROM Orders").fetchone()[0]
     end = (datetime.strptime(last[:10], "%Y-%m-%d") if last else datetime.now()) + timedelta(days=1)
     days = BI_PERIODS[period]
+    if period == "fy":
+        start = datetime.strptime(P0, "%Y-%m-%d")
+        end = max(end, start + timedelta(days=1))
+        prev = start.replace(year=start.year - 1)
+        return P0, end.strftime("%Y-%m-%d"), prev.strftime("%Y-%m-%d"), P0
     if days is None:
         first = c.execute("SELECT MIN(created_at) FROM Orders").fetchone()[0] or now()
         return first[:10], end.strftime("%Y-%m-%d"), None, None
@@ -1179,7 +1186,7 @@ def _change(cur, prev):
 
 
 @app.get("/api/bi/dashboard")
-def bi_dashboard(period: str = "12m", u=Depends(auth)):
+def bi_dashboard(period: str = "fy", u=Depends(auth)):
     """Management BI: four headline KPIs with decision notes, sales trend, product performance and inventory pressure."""
     need(u, "manager")
     c = db()
@@ -1203,10 +1210,11 @@ def bi_dashboard(period: str = "12m", u=Depends(auth)):
             else:
                 value = cur[key]
                 change = _change(value, prev[key]) if prev else None
-                context = f"vs previous {period}: {'+' if (change or 0) >= 0 else ''}{change}%" if change is not None else "Whole history"
+                label = "previous 12 months" if period == "fy" else f"previous {period}"
+                context = f"vs {label}: {'+' if (change or 0) >= 0 else ''}{change}%" if change is not None else "Whole history"
             kpis.append(dict(key=key, value=value, change_pct=change, context=context, **meta))
 
-        monthly = period in ("all", "12m")
+        monthly = period in ("all", "12m", "fy")
         bucket = "strftime('%Y-%m',o.created_at)" if monthly else "date(o.created_at,'weekday 0','-6 days')"
         trend = [dict(r) for r in c.execute(f"""SELECT {bucket} bucket, SUM(o.total) revenue, COUNT(*) orders,
             ROUND(1.0*SUM(o.total)/COUNT(*)) aov, COALESCE(SUM(CASE WHEN o.channel='online' THEN o.total END),0) online_revenue

@@ -302,6 +302,9 @@ with TestClient(A.app) as c:
     bi_after, k2 = bi()
     assert k2["total_revenue"]["value"] == db_rev + live["total"] and k2["total_orders"]["value"] == db_orders + 1
     assert bi_after["data_version"] != bi_before["data_version"]
+    bi_fy, kfy = bi("fy")
+    assert bi_fy["start"] == A.P0 and kfy["total_revenue"]["change_pct"] is not None
+    assert c.get("/api/bi/dashboard", headers=manager).json()["period"] == "fy"
     _, k12 = bi("12m")
     assert k12["total_revenue"]["change_pct"] is not None and k12["total_orders"]["value"] <= k2["total_orders"]["value"]
 

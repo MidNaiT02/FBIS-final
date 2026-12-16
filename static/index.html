@@ -266,7 +266,7 @@ const catColor=c=>{const i=CAT_ORDER.indexOf(c);return i<0?'#9c9c9c':`var(--cat-
 const kzt=n=>n==null?'—':fmt(Math.round(n))+' ₸';
 const short=n=>{n=Number(n);const a=Math.abs(n);return a>=1e9?(n/1e9).toFixed(1)+'B':a>=1e6?(n/1e6).toFixed(a>=1e7?0:1)+'M':a>=1e3?(n/1e3).toFixed(a>=1e4?0:1)+'K':String(Math.round(n))};
 const pct=v=>v==null?'—':(v>0?'+':'')+v+'%';
-const BI={period:'all',metric:'revenue',data:null,fcCat:'Total',fc:null};
+const BI={period:'fy',metric:'revenue',data:null,fcCat:'Total',fc:null};
 // Name of the screen the user opened last: a slow response for a screen the user already left must not overwrite the current one.
 var CURRENT_VIEW=null;
 function vizTip(){let t=$('vizTip');if(!t){t=document.createElement('div');t.id='vizTip';t.className='viz-tip';t.setAttribute('aria-hidden','true');document.body.appendChild(t)}return t}
@@ -392,7 +392,7 @@ async function dash(){
     if(CURRENT_VIEW!=='dash')return;
     $('main').innerHTML=`
       <section class="card"><div class="viz-head"><div><h2>Management dashboard</h2><p class="sub">Four KPIs calculated from the shared SQLite database. They refresh every 10 seconds, so a new paid order, a cancellation or a stock change appears without reloading.</p></div>
-        <div style="display:grid;gap:.4rem;justify-items:end"><div class="segmented" id="biPeriod" role="group" aria-label="Reporting period">${[['all','All time'],['12m','12 months'],['90d','90 days'],['30d','30 days']].map(([p,n])=>`<button type="button" data-p="${p}" aria-pressed="${BI.period===p}" onclick="setBIPeriod('${p}')">${n}</button>`).join('')}</div>
+        <div style="display:grid;gap:.4rem;justify-items:end"><div class="segmented" id="biPeriod" role="group" aria-label="Reporting period">${[['fy','Report year'],['all','All time'],['12m','12 months'],['90d','90 days'],['30d','30 days']].map(([p,n])=>`<button type="button" data-p="${p}" aria-pressed="${BI.period===p}" onclick="setBIPeriod('${p}')">${n}</button>`).join('')}</div>
         <span class="live-dot" id="biUpdated" aria-live="polite">Live · checked ${new Date().toLocaleTimeString()}</span></div></div></section>
       <div id="biLive"></div>
       <section class="card" style="margin-top:1rem"><h2>ERP · live operational totals</h2>
