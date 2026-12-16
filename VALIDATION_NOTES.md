@@ -2,20 +2,28 @@
 
 ## Requirements cross-check
 
-- The exam brief requires one connected system with a shared database and 20+ records in each main table. The startup migration now ensures at least 20 products and 20 suppliers; the existing customer, order and inventory tables contain substantially more.
-- Required areas are represented in the prototype: ERP/core data, order process, supply chain, CRM, customer e-commerce, three core user roles, BI dashboard and one AI feature.
-- Customer, operator, store staff and manager views are separate. Customer orders require simulated payment before fulfilment.
-- The three-slide presentation, README and one-page team contribution list are included in this package.
-- Abilkaiyr's database/ERP deliverables include a documented ERD, transactional stock updates, live ERP sales totals, an append-only stock movement ledger and an executable database validator.
+- The prototype uses one FastAPI application and one shared SQLite database for customer orders, store inventory, supply chain, CRM, BI and forecasting.
+- The startup migration ensures the catalogue includes at least 20 products and 20 suppliers. The customer, order and inventory tables also satisfy the project row minimums.
+- Required areas are represented: ERP/core data, order fulfilment, supply chain, CRM, customer e-commerce, role-based views, BI dashboard and AI-assisted demand forecasting.
+- Abilkaiyr's database/ERP deliverables include a documented ERD, transactional stock updates, live ERP sales totals, an append-only stock movement ledger and a database validator.
+- The five-person contribution split is documented in TEAM_CONTRIBUTIONS.md.
 
-## Items requiring instructor/company confirmation
+## Important scope and evidence limits
 
-- **Team size:** the supplied exam brief states teams of 3–4, while this project is allocated to five students. Retain explicit instructor approval before submission.
-- **Company evidence:** the operational dataset is synthetic and cannot prove Qazaq Republic's real business problems. Validate the three stated issues with an employee interview or internal company evidence.
-- **Competitor comparison:** comparisons use public descriptions of Kaspi and Wildberries seller capabilities; validate any claims before the oral defence if the instructor expects primary research.
-- **Financial case:** implementation and operating costs, staff savings, cancellation recovery and contribution margin are assumptions, not supplier quotations or verified company figures.
-- **Production security:** staff demo credentials are hard-coded. Payment, courier, email/SMS and marketplace integrations are not live. The application requires deployment hardening before any real customer use.
+- **Company evidence:** the operational dataset and headline KPIs are synthetic. They demonstrate calculations and workflows, not Qazaq Republic's real performance. Obtain company interview evidence or internal records before presenting the figures as actual business facts.
+- **Competitors:** direct apparel competitors are compared using public customer-facing pages for LC Waikiki, Zara and Befree. Kaspi and Wildberries are treated as marketplace channels, not apparel brands. Public sources do not establish competitors' internal ERP architecture.
+- **Financial case:** the 1.15M KZT / one-store pilot budget is an illustrative planning envelope and excludes paid development labour and VAT. It is not a quote. No ROI or payback period is claimed without company-confirmed inputs.
+- **AI:** the forecast is recalculated from delivered order lines in SQLite. Its four-week error is compared with a seasonal-naive baseline; do not present Ridge as better when its measured MAE is higher.
+- **Production security:** staff demo credentials remain hard-coded for classroom use, and sessions are stored in memory. Payment, courier, email/SMS and marketplace integrations are not live. Production deployment requires a hashed staff-account store, persistent session management, CSRF protection, HTTPS, rate limiting, secret management, monitoring and a security review.
 
 ## Test status
 
-Run `python test_app.py` from the project root. The test creates a temporary database copy and checks the integrated customer-to-store-to-manager flow, CRM, replenishment, live ERP sales totals, inventory movements, data-integrity triggers, AI forecast, KPI permissions, audit log and backup. Run `python validate_database.py` to confirm the seeded row minimums, SQLite integrity, foreign keys, order totals and inventory-ledger reconciliation. Last verified in this working copy: all integration tests passed and all database checks returned zero violations.
+The repository includes an automated GitHub Actions regression workflow. Read its actual run result before claiming tests passed. Run the following locally before the defence:
+
+```bash
+python -m unittest tests.test_frontend -v
+python test_app.py
+python validate_database.py
+```
+
+The integration test uses a temporary database copy. The validator checks row minimums, SQLite integrity, foreign keys, domain anomalies, payment-ledger consistency, order totals and inventory-ledger reconciliation. Browser rendering and Lighthouse/Core Web Vitals still require real browser testing; no scores are claimed here.
