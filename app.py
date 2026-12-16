@@ -517,31 +517,39 @@ def create_order(b: NewOrder, u=Depends(auth)):
 def orders(status: Optional[str] = None, u=Depends(auth)):
     need(u, "operator", "manager", "store")
     c = db()
-    q = """SELECT o.order_id,o.status,o.payment_status,o.payment_method,o.created_at,o.packed_at,o.shipped_at,o.delivered_at,
-        o.total,o.discount_amount,o.promo_code,o.store_id,d.address,d.city AS delivery_city,d.recipient,d.phone AS delivery_phone,s.name AS store,cu.name AS customer,cu.phone,
-        oi.order_item_id,oi.quantity,p.name AS product,v.size,v.colour,
-        (SELECT reason FROM Returns r WHERE r.order_item_id=oi.order_item_id) AS return_reason
-        FROM Orders o JOIN Stores s ON s.store_id=o.store_id JOIN Customers cu ON cu.customer_id=o.customer_id
-        LEFT JOIN DeliveryDetails d ON d.order_id=o.order_id
-        JOIN OrderItems oi ON oi.order_id=o.order_id JOIN ProductVariants v ON v.variant_id=oi.variant_id JOIN Products p ON p.product_id=v.product_id
-        WHERE o.channel='online'"""
+    q = """WITH recent_orders AS (
+        SELECT order_id FROM Orders WHERE channel='online'"""
     args = []
     if u["role"] == "store":
-        q += " AND o.store_id=?"; args.append(u["store_id"])
+        q += " AND store_id=?"; args.append(u["store_id"])
     if status:
-        q += " AND o.status=?"; args.append(status)
-    q += " ORDER BY o.order_id DESC,oi.order_item_id"
+        q += " AND status=?"; args.append(status)
+    q += """ ORDER BY order_id DESC LIMIT 100
+    )
+    SELECT o.order_id,o.status,o.payment_status,o.payment_method,o.created_at,o.packed_at,o.shipped_at,o.delivered_at,
+        o.total,o.discount_amount,o.promo_code,o.store_id,d.address,d.city AS delivery_city,d.recipient,d.phone AS delivery_phone,
+        s.name AS store,cu.name AS customer,cu.phone,
+        oi.order_item_id,oi.quantity,p.name AS product,v.size,v.colour,
+        (SELECT reason FROM Returns r WHERE r.order_item_id=oi.order_item_id) AS return_reason
+        FROM Orders o JOIN recent_orders recent ON recent.order_id=o.order_id
+        JOIN Stores s ON s.store_id=o.store_id JOIN Customers cu ON cu.customer_id=o.customer_id
+        LEFT JOIN DeliveryDetails d ON d.order_id=o.order_id
+        JOIN OrderItems oi ON oi.order_id=o.order_id JOIN ProductVariants v ON v.variant_id=oi.variant_id
+        JOIN Products p ON p.product_id=v.product_id
+        ORDER BY o.order_id DESC,oi.order_item_id"""
     grouped = {}
-    for raw in c.execute(q, args):
-        row = dict(raw)
-        item = {key: row[key] for key in ("order_item_id", "product", "size", "colour", "quantity", "return_reason")}
-        order = grouped.setdefault(row["order_id"], {
-            key: value for key, value in row.items()
-            if key not in {"order_item_id", "product", "size", "colour", "quantity", "return_reason"}
-        })
-        order.setdefault("items", []).append(item)
-    c.close()
-    return list(grouped.values())
+    try:
+        for raw in c.execute(q, args):
+            row = dict(raw)
+            item = {key: row[key] for key in ("order_item_id", "product", "size", "colour", "quantity", "return_reason")}
+            order = grouped.setdefault(row["order_id"], {
+                key: value for key, value in row.items()
+                if key not in {"order_item_id", "product", "size", "colour", "quantity", "return_reason"}
+            })
+            order.setdefault("items", []).append(item)
+        return list(grouped.values())
+    finally:
+        c.close()
 
 
 @app.get("/api/my/orders")
