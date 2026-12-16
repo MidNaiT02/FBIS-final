@@ -97,7 +97,7 @@ To rebuild the generated historical data from scratch, run `python data.py` from
 
 ## 6. Submission files
 
-- `EXAM_PRESENTATION.pptx` — three-slide company, direct apparel competitor and one-store pilot presentation.
+- `EXAM_PRESENTATION.pptx` — three-slide company, direct apparel competitor and one-store pilot presentation. Rebuild the corrected deck after pulling the audit branch with `python build_presentation.py`.
 - `TEAM_CONTRIBUTIONS.md` — one-page contribution allocation for five members.
 - `DEMO_RUNBOOK.md` — 10-minute demo route.
 - `BUSINESS_CASE_SUMMARY.md` — illustrative one-store pilot budget; no ROI/payback is claimed without verified inputs.
