@@ -24,7 +24,21 @@ from pydantic import BaseModel, Field
 import crm as crm_policy
 
 BASE = os.path.dirname(os.path.abspath(__file__))
-DB = os.environ.get("QR_DB", os.path.join(BASE, "data", "qazaq_republic.db"))
+_BUNDLED_DB = os.path.join(BASE, "data", "qazaq_republic.db")
+
+
+def _resolve_db_path() -> str:
+    if os.environ.get("QR_DB"):
+        return os.environ["QR_DB"]
+    if os.environ.get("VERCEL") or not os.access(os.path.dirname(_BUNDLED_DB), os.W_OK):
+        tmp_db = "/tmp/qazaq_republic.db"
+        if not os.path.exists(tmp_db) and os.path.exists(_BUNDLED_DB):
+            shutil.copy2(_BUNDLED_DB, tmp_db)
+        return tmp_db
+    return _BUNDLED_DB
+
+
+DB = _resolve_db_path()
 # Keep a reproducible historical start while extending the reporting end through today.
 # QR_P0 / QR_P1 can override the default reporting window for a fixed assessment period.
 P0 = os.environ.get("QR_P0", "2025-12-01")
@@ -1343,7 +1357,8 @@ def audit_log(u=Depends(auth)):
 @app.post("/api/backup")
 def backup(u=Depends(auth)):
     need(u, "manager")
-    backup_dir = os.environ.get("QR_BACKUP_DIR", os.path.join(BASE, "backups"))
+    default_backup_dir = "/tmp/backups" if (os.environ.get("VERCEL") or not os.access(BASE, os.W_OK)) else os.path.join(BASE, "backups")
+    backup_dir = os.environ.get("QR_BACKUP_DIR", default_backup_dir)
     os.makedirs(backup_dir, exist_ok=True)
     dst = os.path.join(backup_dir, f"qazaq_republic_{datetime.now():%Y%m%d_%H%M%S}.db")
     src = db(); out = sqlite3.connect(dst)
