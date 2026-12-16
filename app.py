@@ -988,6 +988,25 @@ def _demand_signature(c):
     return (r["n"], r["q"], r["m"], r["d"], datetime.now().date().isoformat())
 
 
+def _warm_forecast_cache():
+    """Train the forecast once in the background at start-up so the first AI screen opens instantly."""
+    try:
+        c = db()
+        try:
+            _forecast_model(c)
+        finally:
+            c.close()
+    except Exception:
+        pass   # the endpoint will retry and report any error to the user
+
+
+@app.on_event("startup")
+def warm_forecast_cache():
+    # Registered after migrate(), so it trains on the migrated database without delaying start-up.
+    import threading
+    threading.Thread(target=_warm_forecast_cache, name="forecast-warmup", daemon=True).start()
+
+
 def _forecast_model(c):
     import forecast as F
     key = _demand_signature(c)

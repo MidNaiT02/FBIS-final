@@ -136,7 +136,7 @@ async function login(){try{S=await api('POST','/login',{username:$('lu').value.t
 async function register(){try{const b={name:$('rn').value.trim(),phone:$('rp').value.trim(),city:$('rc').value.trim(),username:$('ru').value.trim(),password:$('rpass').value};await api('POST','/register',b);$('lu').value=b.username;$('lp').value=b.password;authMode('signin');await login()}catch(e){msg('rm',e.message,'err')}}
 async function startApp(){sessionStorage.setItem('s',JSON.stringify(S));CART=JSON.parse(sessionStorage.getItem('cart:'+S.username)||'[]');CAT=await api('GET','/catalog');$('login').classList.add('hide');$('nav').classList.remove('hide');$('main').classList.remove('hide');$('logout').classList.remove('hide');$('skipLink').href='#main';$('brandHome').href='#main';$('who').textContent=S.username+' · '+(S.role_group==='staff'?'staff ('+S.role+')':S.role)+(S.store_id?' · store '+S.store_id:'');const menu={customer:[['shop','Shop'],['myorders','My orders']],operator:[['neworder','New order'],['stock','Stock check'],['orders','Orders'],['lowstock','Low stock'],['suppliers','Suppliers']],store:[['orders','Orders'],['lowstock','Low stock'],['stock','Stock check'],['suppliers','Suppliers'],['purchasing','Purchase orders']],manager:[['dash','Dashboard'],['orders','Orders'],['lowstock','Low stock'],['stock','Stock check'],['crm','CRM'],['suppliers','Suppliers'],['purchasing','Purchasing'],['ai','AI forecast'],['audit','Audit log']]};$('nav').innerHTML=menu[S.role].map(([k,n])=>`<button type="button" id="tab_${k}" aria-controls="main" onclick="show('${k}')">${n}</button>`).join('');show(menu[S.role][0][0])}
 async function logout(){try{await api('POST','/logout')}catch(e){}sessionStorage.clear();location.reload()}
-function show(t){stopDashboardLiveRefresh();document.querySelectorAll('nav button').forEach(b=>{const active=b.id==='tab_'+t;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});const f={shop,myorders,neworder,stock,orders,lowstock,dash,audit,crm,suppliers,purchasing,ai};if(f[t]){f[t]();window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});setTimeout(observeReveals,0)}}
+function show(t){CURRENT_VIEW=t;stopDashboardLiveRefresh();document.querySelectorAll('nav button').forEach(b=>{const active=b.id==='tab_'+t;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});const f={shop,myorders,neworder,stock,orders,lowstock,dash,audit,crm,suppliers,purchasing,ai};if(f[t]){f[t]();window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});setTimeout(observeReveals,0)}}
 const prodOpts=()=>CAT.products.map(p=>`<option value="${p.product_id}">${esc(p.name)} · ${fmt(p.price)} KZT</option>`).join('');
 const varOpts=pid=>CAT.variants.filter(v=>v.product_id==pid).map(v=>`<option value="${v.variant_id}">${esc(v.size)} / ${esc(v.colour)}</option>`).join('');
 const variant=v=>CAT.variants.find(x=>x.variant_id==v);const product=v=>CAT.products.find(x=>x.product_id==v.product_id);
@@ -267,6 +267,8 @@ const kzt=n=>n==null?'—':fmt(Math.round(n))+' ₸';
 const short=n=>{n=Number(n);const a=Math.abs(n);return a>=1e9?(n/1e9).toFixed(1)+'B':a>=1e6?(n/1e6).toFixed(a>=1e7?0:1)+'M':a>=1e3?(n/1e3).toFixed(a>=1e4?0:1)+'K':String(Math.round(n))};
 const pct=v=>v==null?'—':(v>0?'+':'')+v+'%';
 const BI={period:'all',metric:'revenue',data:null,fcCat:'Total',fc:null};
+// Name of the screen the user opened last: a slow response for a screen the user already left must not overwrite the current one.
+var CURRENT_VIEW=null;
 function vizTip(){let t=$('vizTip');if(!t){t=document.createElement('div');t.id='vizTip';t.className='viz-tip';t.setAttribute('aria-hidden','true');document.body.appendChild(t)}return t}
 function showTip(e,html){const t=vizTip();t.innerHTML=html;t.classList.add('show');t.style.left=Math.max(8,Math.min(e.clientX+14,innerWidth-t.offsetWidth-8))+'px';t.style.top=Math.max(8,Math.min(e.clientY+14,innerHeight-t.offsetHeight-8))+'px'}
 function hideTip(){const t=$('vizTip');if(t)t.classList.remove('show')}
@@ -381,12 +383,13 @@ function renderBI(d){
     <p class="footnote">${d.notes.map(esc).join(' ')}</p>`;
   bindTips($('vizTrend'),trendTips);bindTips($('vizProducts'),prodTips);bindTips($('vizCats'),catTips);bindTips($('vizStores'),storeTips);
 }
-async function setBIPeriod(p){BI.period=p;document.querySelectorAll('#biPeriod button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.p===p)));try{renderBI(await api('GET','/bi/dashboard?period='+p))}catch(e){msg('biLive',e.message,'err')}}
+async function setBIPeriod(p){BI.period=p;document.querySelectorAll('#biPeriod button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.p===p)));try{const d=await api('GET','/bi/dashboard?period='+p);if(CURRENT_VIEW!=='dash'||BI.period!==p)return;renderBI(d)}catch(e){msg('biLive',e.message,'err')}}
 async function dash(){
   try{
     const [d,k,erp,movements]=await Promise.all([
       api('GET','/bi/dashboard?period='+BI.period),api('GET','/kpis'),api('GET','/erp/summary'),api('GET','/inventory/movements?limit=12')
     ]);
+    if(CURRENT_VIEW!=='dash')return;
     $('main').innerHTML=`
       <section class="card"><div class="viz-head"><div><h2>Management dashboard</h2><p class="sub">Four KPIs calculated from the shared SQLite database. They refresh every 10 seconds, so a new paid order, a cancellation or a stock change appears without reloading.</p></div>
         <div style="display:grid;gap:.4rem;justify-items:end"><div class="segmented" id="biPeriod" role="group" aria-label="Reporting period">${[['all','All time'],['12m','12 months'],['90d','90 days'],['30d','30 days']].map(([p,n])=>`<button type="button" data-p="${p}" aria-pressed="${BI.period===p}" onclick="setBIPeriod('${p}')">${n}</button>`).join('')}</div>
@@ -415,7 +418,7 @@ async function dash(){
       <section class="card"><h2>Inventory movement ledger · latest 12</h2><p class="sub">Every stock change is recorded with its before/after quantity and business reference.</p><div class="scroll"><table><tr><th>Date</th><th>Movement</th><th>Product</th><th>Store</th><th>Change</th><th>Stock</th><th>Reference</th></tr>${movements.map(m=>`<tr><td>${esc(m.created_at)}</td><td>${esc(m.movement_type.replaceAll('_',' '))}</td><td>${esc(m.product)} · ${esc(m.size)} / ${esc(m.colour)}</td><td>${esc(m.store)}</td><td>${m.quantity_delta>0?'+':''}${m.quantity_delta}</td><td>${m.stock_before} → ${m.stock_after}</td><td>${esc(m.reference_type)} #${m.reference_id??'—'}</td></tr>`).join('')}</table></div><button onclick="makeBackup()">Create database backup</button><div id="backupmsg"></div></section>`;
     renderBI(d);
     startDashboardLiveRefresh();
-  }catch(e){$('main').innerHTML=`<div class="msg err">${esc(e.message)}</div>`}
+  }catch(e){if(CURRENT_VIEW==='dash')$('main').innerHTML=`<div class="msg err">${esc(e.message)}</div>`}
 }
 
 // ---------- AI forecast ----------
@@ -452,7 +455,8 @@ function renderForecastChart(){
 }
 function actionTag(a){const cls={'Reorder now':'red','Prepare extra stock':'amber','Slow purchasing':'','Maintain plan':'green','No forecast':''}[a]??'';const icon={'Reorder now':'!','Prepare extra stock':'▲','Slow purchasing':'▼','Maintain plan':'✓','No forecast':'?'}[a]??'';return`<span class="tag ${cls} action-tag">${icon} ${esc(a)}</span>`}
 async function ai(){try{
-  const d=await api('GET','/ai/forecast');d.categories_hist=d.categories||[...new Set(d.forecast.filter(x=>x.has_history!==false).map(x=>x.category))];BI.fc=d;
+  $('main').innerHTML=`<section class="card"><h2>AI demand forecast · next 4 weeks</h2><p class="sub" aria-live="polite">Loading the forecast. The first request after start-up or after new orders retrains the model (a few seconds)…</p></section>`;
+  const d=await api('GET','/ai/forecast');if(CURRENT_VIEW!=='ai')return;d.categories_hist=d.categories||[...new Set(d.forecast.filter(x=>x.has_history!==false).map(x=>x.category))];BI.fc=d;
   const cats=d.categories_hist,m=d.metrics,t4=d.total.reduce((a,x)=>a+x.forecast_units,0);
   const last4=d.history.slice(-4).reduce((a,h)=>a+cats.reduce((s,k)=>s+(h[k]||0),0),0),chg=last4?Math.round(1000*(t4-last4)/last4)/10:null;
   const recs=d.recommendations.filter(r=>r.forecast_4w!=null),rising=recs.filter(r=>r.trend_pct>=10).sort((a,b)=>b.trend_pct-a.trend_pct);
@@ -494,7 +498,7 @@ async function ai(){try{
     <div><h3>Not a guarantee</h3><p>Promotions, weather, competitors or new products can change demand. Roughly 1 week in 5 will fall outside the 80% range. Treat the forecast as decision support and review it weekly with buyers.</p></div>
   </div><p class="footnote">Top model weights (scaled inputs): ${Object.entries(d.coefficients).filter(([k])=>!k.startsWith('category=')).map(([k,v])=>esc(k)+' '+v).join(' · ')}</p></section>`;
   renderForecastChart();
-}catch(e){$('main').innerHTML=`<div class="msg err">${esc(e.message)}</div>`}}
+}catch(e){if(CURRENT_VIEW==='ai')$('main').innerHTML=`<div class="msg err">${esc(e.message)}</div>`}}
 async function audit(){try{const r=await api('GET','/audit');$('main').innerHTML=`<section class="card"><h2>Audit log</h2><p class="sub">Recent business actions recorded by the system.</p><div class="scroll"><table><tr><th>Timestamp</th><th>User</th><th>Action</th><th>Details</th></tr>${r.map(x=>`<tr><td>${x.at}</td><td>${esc(x.user)}</td><td>${esc(x.action)}</td><td>${esc(x.detail)}</td></tr>`).join('')}</table></div></section>`}catch(e){$('main').innerHTML=`<div class="msg err">${esc(e.message)}</div>`}}
 
 // Motion layer: progressive enhancement only; the page remains fully usable without observers.
