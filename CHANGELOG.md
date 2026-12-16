@@ -49,3 +49,11 @@
 - Added Open Graph/Twitter metadata, `static/og-qazaq-republic.svg`, `/robots.txt` and `/sitemap.xml`.
 - Added `.gitignore`, `DESIGN.md`, `FRONTEND_ACCEPTANCE.md` and 11 static frontend acceptance tests in `tests/test_frontend.py`.
 - Validation: frontend acceptance tests passed; inline JS syntax passed; existing integration tests passed; SQLite validation passed; CSS syntax parsed without errors; key page/assets/API HTTP checks returned 200. Lighthouse and full browser visual review remain unverified because Chromium navigation is blocked in the build environment.
+
+## 2026-12-16 — Process & Supply Chain completion (Alibek)
+
+- Added `OrderStatusHistory` and `GET /api/orders/{id}/history`; order creation, payment, every status change and cancellation are logged (role-scoped; customers do not see staff usernames; historical orders are rebuilt from timestamps).
+- Purchase orders can now contain several lines for one supplier (`items[]`); the single-line form still works. Missing store, inactive supplier and unsupported variants are rejected.
+- Added integration tests for history, invalid transitions, cancellation stock restore, multi-line PO receipt and the low-stock → PO → receipt demo story.
+- Redrew AS-IS and TO-BE BPMN figures and added `fig_supplychain.png` (`process_diagrams.py`); `diagrams.py` no longer overwrites the BPMN figures.
+- Added `PROCESS_AUTOMATION.md` and `ALIBEK_DEFENSE_NOTES.md`.

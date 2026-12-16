@@ -31,8 +31,8 @@ A customer can also create an account from the sign-in page. Do not reuse these 
 | Exam requirement | Working implementation |
 |---|---|
 | Shared ERP database | SQLite tables for customers, products, variants, stores, suppliers, inventory, orders, order items, payments, returns, purchase orders, promotions, customer accounts, audit log and inventory movements. Products and suppliers each have at least 20 records after startup migration. |
-| Order process | Online order creation, payment state, store assignment, stock reservation, and `new → packed → shipped → delivered` status flow. Cancellation of eligible orders restores reserved stock. |
-| Supply chain | Low-stock alerts, suggested reorder quantity, supplier delivery lead times, purchase orders and goods receipt that increases store inventory. |
+| Order process | Online order creation, payment state, store assignment, stock reservation, and `new → packed → shipped → delivered` status flow. Cancellation of eligible orders restores reserved stock. Every lifecycle event is stored in `OrderStatusHistory` (`GET /api/orders/{id}/history`). |
+| Supply chain | Low-stock alerts, suggested reorder quantity, supplier delivery lead times, purchase orders (one or several lines per supplier) and goods receipt that increases store inventory. |
 | CRM | Customer purchase history, New/Regular/VIP segments and automatic `LOYAL10` promotion for the VIP segment (3+ delivered orders). |
 | E-commerce | Responsive customer catalogue, cart, customer registration, simulated card/wallet payment and personal order tracking. |
 | Users and roles | Customer, operator, store staff and manager roles. Each role has a distinct set of screens and API permissions. |
@@ -107,6 +107,9 @@ To rebuild the generated historical data from scratch, run `python data.py` from
 - `FRONTEND_ACCEPTANCE.md` — adapted six-stage checklist, contrast measurements and audit limitations.
 - `tests/test_frontend.py` — static frontend acceptance checks.
 - `validate_database.py` — command-line data and integrity validator.
+- `ALIBEK_DEFENSE_NOTES.md` — Process & Supply Chain ownership, demo steps, speech and likely questions.
+- `PROCESS_AUTOMATION.md` — AS-IS vs TO-BE explanation of how automation reduces delays.
+- `process_diagrams.py` — draws the AS-IS, TO-BE and supply-chain figures.
 - `figures/` — architecture, updated ERD, BPMN, dashboard, SQL and forecast figures.
 
 The exam brief says teams of 3–4. The five-person split should be submitted only with explicit instructor approval.

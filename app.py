@@ -66,6 +66,11 @@ def audit(c, user, action, detail):
     c.execute("INSERT INTO AuditLog(at,user,action,detail) VALUES(?,?,?,?)", (now(), user, action, detail))
 
 
+def log_order_event(c, order_id, event, from_status, to_status, user, note=None):
+    c.execute("INSERT INTO OrderStatusHistory(order_id,at,event,from_status,to_status,user,note) VALUES(?,?,?,?,?,?,?)",
+              (order_id, now(), event, from_status, to_status, user, note))
+
+
 def record_stock_movement(c, *, store_id, variant_id, movement_type, quantity_delta,
                           stock_before, stock_after, reference_type, reference_id, user):
     """Write a stock ledger row in the same transaction as its inventory update."""
@@ -235,6 +240,12 @@ def migrate():
         promo_id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL UNIQUE, segment TEXT NOT NULL,
         discount_pct INTEGER NOT NULL CHECK(discount_pct BETWEEN 1 AND 50), active INTEGER NOT NULL DEFAULT 1)""")
     c.execute("INSERT OR IGNORE INTO Promotions(code,segment,discount_pct,active) VALUES('LOYAL10','VIP',10,1)")
+    # Order history: one row per lifecycle event (created, payment, each status change, cancellation).
+    c.execute("""CREATE TABLE IF NOT EXISTS OrderStatusHistory(
+        history_id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER NOT NULL REFERENCES Orders(order_id),
+        at TEXT NOT NULL, event TEXT NOT NULL CHECK(event IN ('created','payment','status','cancelled')),
+        from_status TEXT, to_status TEXT NOT NULL, user TEXT NOT NULL, note TEXT)""")
+    c.execute("CREATE INDEX IF NOT EXISTS ix_status_history_order ON OrderStatusHistory(order_id,history_id)")
     c.commit()
     c.close()
 
@@ -420,8 +431,10 @@ def create_order(b: NewOrder, u=Depends(auth)):
             record_stock_movement(c, store_id=best["store_id"], variant_id=vid,
                 movement_type="sale_reservation", quantity_delta=-qty, stock_before=before,
                 stock_after=left, reference_type="order", reference_id=oid, user=u["username"])
+        log_order_event(c, oid, "created", None, "new", u["username"], f"assigned to store {best['store_id']}, payment {pay_status}")
         if pay_status == "paid":
             c.execute("INSERT INTO Payments(order_id,method,status,amount,paid_at) VALUES(?,?,?,?,?)", (oid, "staff_demo", "paid", total, now()))
+            log_order_event(c, oid, "payment", "new", "new", u["username"], "staff order recorded as paid")
         audit(c, u["username"], "order_created", f"order {oid}, {len(quantities)} variant(s), store {best['store_id']}, total {total}, promo {promo['code'] if promo else 'none'}")
         c.commit()
         low_alerts = [vid for vid, qty in quantities.items() if stock_rows[vid]["stock_qty"] - qty <= stock_rows[vid]["reorder_level"]]
@@ -493,6 +506,7 @@ def pay_order(oid: int, b: Payment, u=Depends(auth)):
             raise HTTPException(409, "Cancelled orders cannot be paid")
         c.execute("UPDATE Orders SET payment_status='paid',payment_method=? WHERE order_id=?", (b.method, oid))
         c.execute("INSERT INTO Payments(order_id,method,status,amount,paid_at) VALUES(?,?,?,?,?)", (oid, b.method, "paid", order["total"], now()))
+        log_order_event(c, oid, "payment", order["status"], order["status"], u["username"], f"test payment by {b.method}")
         audit(c, u["username"], "test_payment_paid", f"order {oid}, {b.method}, {order['total']} KZT")
         c.commit()
         return dict(ok=True, order_id=oid, payment_status="paid", method=b.method, mode="SIMULATED — no real money charged")
@@ -538,11 +552,36 @@ def set_status(oid: int, b: Status, u=Depends(auth)):
                 raise HTTPException(409, f"Order is '{o['status']}'; next step is '{NEXT.get(o['status'])}'")
             col = {"packed": "packed_at", "shipped": "shipped_at", "delivered": "delivered_at"}[b.status]
             c.execute(f"UPDATE Orders SET status=?,{col}=? WHERE order_id=?", (b.status, now(), oid))
+        log_order_event(c, oid, "cancelled" if b.status == "cancelled" else "status", o["status"], b.status, u["username"],
+                        "stock restored" if b.status == "cancelled" else None)
         audit(c, u["username"], "status", f"order {oid}: {o['status']} -> {b.status}")
         c.commit()
         return dict(order_id=oid, status=b.status)
     except HTTPException:
         c.rollback(); raise
+    finally:
+        c.close()
+
+
+@app.get("/api/orders/{oid}/history")
+def order_history(oid: int, u=Depends(auth)):
+    need(u, "store", "manager", "operator", "customer")
+    c = db()
+    try:
+        o = c.execute("SELECT order_id,customer_id,store_id,status,created_at,packed_at,shipped_at,delivered_at FROM Orders WHERE order_id=? AND channel='online'", (oid,)).fetchone()
+        if not o:
+            raise HTTPException(404, "Order not found")
+        if u["role"] == "store" and o["store_id"] != u["store_id"]:
+            raise HTTPException(403, "This order belongs to another store")
+        if u["role"] == "customer" and o["customer_id"] != u["customer_id"]:
+            raise HTTPException(404, "Order not found")
+        rows = [dict(r) for r in c.execute("SELECT at,event,from_status,to_status,user,note FROM OrderStatusHistory WHERE order_id=? ORDER BY history_id", (oid,))]
+        if not rows:  # historical orders created before the history table: rebuild from lifecycle timestamps
+            rows = [dict(at=o[k], event="created" if k == "created_at" else "status", from_status=None, to_status=st, user="legacy", note="reconstructed from timestamps")
+                    for k, st in (("created_at", "new"), ("packed_at", "packed"), ("shipped_at", "shipped"), ("delivered_at", "delivered")) if o[k]]
+        if u["role"] == "customer":
+            rows = [{k: v for k, v in r.items() if k != "user"} for r in rows]
+        return dict(order_id=oid, current_status=o["status"], history=rows)
     finally:
         c.close()
 
@@ -691,34 +730,59 @@ def reorder_suggestions(u=Depends(auth)):
     return low_stock(u)
 
 
+class POLine(BaseModel):
+    variant_id: int
+    quantity: int = Field(ge=1, le=1000)
+
+
 class PurchaseOrderCreate(BaseModel):
     supplier_id: int
     store_id: Optional[int] = None
-    variant_id: int
-    quantity: int = Field(ge=1, le=1000)
+    variant_id: Optional[int] = None      # single-line form (kept for compatibility)
+    quantity: Optional[int] = Field(default=None, ge=1, le=1000)
+    items: Optional[list[POLine]] = Field(default=None, max_length=50)   # multi-line form, one supplier
 
 
 @app.post("/api/purchase-orders")
 def create_purchase_order(b: PurchaseOrderCreate, u=Depends(auth)):
     need(u, "manager", "store")
+    lines = b.items or ([POLine(variant_id=b.variant_id, quantity=b.quantity)] if b.variant_id and b.quantity else [])
+    if not lines:
+        raise HTTPException(422, "Add at least one item (variant_id and quantity, or items[])")
+    merged: dict[int, int] = {}
+    for ln in lines:
+        merged[ln.variant_id] = merged.get(ln.variant_id, 0) + ln.quantity
+    if any(q > 1000 for q in merged.values()):
+        raise HTTPException(422, "Maximum quantity per variant is 1000")
     store_id = u["store_id"] if u["role"] == "store" else (b.store_id or 1)
-    if u["role"] == "manager" and b.store_id is None:
-        store_id = 1
     c = db()
     try:
-        sp = c.execute("""SELECT sp.unit_cost,s.delivery_days FROM SupplierProducts sp JOIN Suppliers s ON s.supplier_id=sp.supplier_id
-                          JOIN ProductVariants v ON v.product_id=sp.product_id
-                          WHERE sp.supplier_id=? AND v.variant_id=? AND s.active=1""", (b.supplier_id, b.variant_id)).fetchone()
-        if not sp:
-            raise HTTPException(400, "Selected supplier does not supply this product")
-        expected = (datetime.now() + timedelta(days=sp["delivery_days"])).strftime("%Y-%m-%d")
+        if not c.execute("SELECT 1 FROM Stores WHERE store_id=?", (store_id,)).fetchone():
+            raise HTTPException(404, "Store not found")
+        sup = c.execute("SELECT delivery_days FROM Suppliers WHERE supplier_id=? AND active=1", (b.supplier_id,)).fetchone()
+        if not sup:
+            raise HTTPException(400, "Supplier not found or inactive")
+        costs = {}
+        for vid in merged:
+            sp = c.execute("""SELECT sp.unit_cost FROM SupplierProducts sp JOIN ProductVariants v ON v.product_id=sp.product_id
+                              WHERE sp.supplier_id=? AND v.variant_id=?""", (b.supplier_id, vid)).fetchone()
+            if not sp:
+                raise HTTPException(400, f"Selected supplier does not supply variant {vid}")
+            costs[vid] = sp["unit_cost"]
+        c.execute("BEGIN IMMEDIATE")
+        expected = (datetime.now() + timedelta(days=sup["delivery_days"])).strftime("%Y-%m-%d")
         poid = c.execute("INSERT INTO PurchaseOrders(supplier_id,store_id,status,created_at,expected_at) VALUES(?,?,?,?,?)",
                          (b.supplier_id, store_id, "ordered", now(), expected)).lastrowid
-        c.execute("INSERT INTO PurchaseOrderItems(purchase_order_id,variant_id,quantity,unit_cost) VALUES(?,?,?,?)",
-                  (poid, b.variant_id, b.quantity, sp["unit_cost"]))
-        audit(c, u["username"], "purchase_order_created", f"PO {poid}, supplier {b.supplier_id}, variant {b.variant_id} x{b.quantity}")
+        for vid, qty in merged.items():
+            c.execute("INSERT INTO PurchaseOrderItems(purchase_order_id,variant_id,quantity,unit_cost) VALUES(?,?,?,?)",
+                      (poid, vid, qty, costs[vid]))
+        total = sum(costs[v] * q for v, q in merged.items())
+        audit(c, u["username"], "purchase_order_created", f"PO {poid}, supplier {b.supplier_id}, store {store_id}, " +
+              ", ".join(f"variant {v} x{q}" for v, q in merged.items()))
         c.commit()
-        return dict(purchase_order_id=poid, status="ordered", expected_at=expected, estimated_cost=sp["unit_cost"] * b.quantity)
+        return dict(purchase_order_id=poid, status="ordered", expected_at=expected, estimated_cost=total, lines=len(merged))
+    except HTTPException:
+        c.rollback(); raise
     finally:
         c.close()
 

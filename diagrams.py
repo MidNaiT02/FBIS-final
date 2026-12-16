@@ -298,5 +298,6 @@ def sqlshot():
         y -= 0.17
     fig.savefig(f"{FIG}/fig_sql.png", dpi=200); plt.close(fig)
 
-value_chain(); bpmn_diagrams(); erd(); arch(); dashboard(); sqlshot()
+# BPMN AS-IS / TO-BE and the supply-chain figure are produced by process_diagrams.py (do not overwrite them here).
+value_chain(); erd(); arch(); dashboard(); sqlshot()
 print("done")

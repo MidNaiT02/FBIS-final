@@ -150,6 +150,56 @@ with TestClient(A.app) as c:
     assert c.get("/api/suppliers", headers=manager).json()
     assert c.get("/api/purchase-orders", headers=manager).json()
 
+    # Process & Supply Chain additions: order history, multi-line purchase order, low-stock -> PO -> receipt.
+    hist = c.get(f"/api/orders/{bo['order_id']}/history", headers=buyer)
+    assert hist.status_code == 200, hist.text
+    events = [(h["event"], h["to_status"]) for h in hist.json()["history"]]
+    assert events == [("created", "new"), ("payment", "new"), ("status", "packed"), ("status", "shipped"), ("status", "delivered")], events
+    assert all("user" not in h for h in hist.json()["history"])             # customer view hides staff usernames
+    assert c.get(f"/api/orders/{bo['order_id']}/history", headers=customer_demo).status_code == 404   # not their order
+    assert c.get(f"/api/orders/{bo['order_id']}/history", headers=buyer_store).status_code == 200
+    other = token(f"store{(bo['store_id'] % 12) + 1:02d}", f"store{(bo['store_id'] % 12) + 1:02d}")
+    assert c.get(f"/api/orders/{bo['order_id']}/history", headers=other).status_code == 403
+    # Invalid transition and unauthorised role are rejected.
+    assert c.patch(f"/api/orders/{bo['order_id']}/status", headers=buyer_store, json={"status": "packed"}).status_code == 409
+    assert c.patch(f"/api/orders/{bo['order_id']}/status", headers=buyer, json={"status": "packed"}).status_code == 403
+    # Cancellation restores stock, writes history, and a cancelled order cannot be advanced.
+    cv = c.get("/api/catalog", headers=operator).json()["variants"][1]["variant_id"]
+    cancel_order = c.post("/api/orders", headers=buyer, json={"items": [{"variant_id": cv, "quantity": 2}]}).json()
+    cstore = token(f"store{cancel_order['store_id']:02d}", f"store{cancel_order['store_id']:02d}")
+    qty_reserved = next(x["stock_qty"] for x in c.get(f"/api/stock?variant_id={cv}", headers=operator).json() if x["store_id"] == cancel_order["store_id"])
+    assert c.post(f"/api/orders/{cancel_order['order_id']}/pay", headers=buyer, json={"method": "card"}).status_code == 200
+    assert c.patch(f"/api/orders/{cancel_order['order_id']}/status", headers=cstore, json={"status": "cancelled"}).status_code == 200
+    qty_restored = next(x["stock_qty"] for x in c.get(f"/api/stock?variant_id={cv}", headers=operator).json() if x["store_id"] == cancel_order["store_id"])
+    assert qty_restored == qty_reserved + 2
+    assert c.patch(f"/api/orders/{cancel_order['order_id']}/status", headers=cstore, json={"status": "packed"}).status_code == 409
+    chist = c.get(f"/api/orders/{cancel_order['order_id']}/history", headers=cstore).json()["history"]
+    assert chist[-1]["event"] == "cancelled" and chist[-1]["to_status"] == "cancelled"
+    # Multi-line purchase order for one supplier; receiving raises every line.
+    con = sqlite3.connect(tmp)
+    sup2, pid2 = con.execute("SELECT supplier_id,product_id FROM SupplierProducts ORDER BY supplier_id LIMIT 1").fetchone()
+    vids = [r[0] for r in con.execute("SELECT variant_id FROM ProductVariants WHERE product_id=? ORDER BY variant_id LIMIT 2", (pid2,))]
+    con.close()
+    multi = c.post("/api/purchase-orders", headers=manager,
+                   json={"supplier_id": sup2, "store_id": 2, "items": [{"variant_id": v, "quantity": 4} for v in vids]})
+    assert multi.status_code == 200 and multi.json()["lines"] == len(vids), multi.text
+    assert c.post("/api/purchase-orders", headers=manager, json={"supplier_id": sup2}).status_code == 422
+    assert c.post("/api/purchase-orders", headers=customer_demo, json={"supplier_id": sup2, "variant_id": vids[0], "quantity": 1}).status_code == 403
+    def qty_at(v, st):
+        return next(x["stock_qty"] for x in c.get(f"/api/stock?variant_id={v}", headers=operator).json() if x["store_id"] == st)
+    b4 = [qty_at(v, 2) for v in vids]
+    assert c.patch(f"/api/purchase-orders/{multi.json()['purchase_order_id']}/receive", headers=manager).status_code == 200
+    assert [qty_at(v, 2) for v in vids] == [q + 4 for q in b4]
+    # Exam story: low-stock row -> suggested qty -> PO -> receive -> stock rises and alert clears.
+    alerts = c.get("/api/low-stock", headers=manager).json()
+    row = next(a for a in alerts if a["supplier_id"])
+    assert row["suggested_reorder_qty"] >= row["reorder_level"] and row["delivery_days"] > 0 and row["suggested_supplier"]
+    demo_po = c.post("/api/purchase-orders", headers=manager, json={"supplier_id": row["supplier_id"], "store_id": row["store_id"],
+                     "variant_id": row["variant_id"], "quantity": row["suggested_reorder_qty"]}).json()
+    assert c.patch(f"/api/purchase-orders/{demo_po['purchase_order_id']}/receive", headers=manager).status_code == 200
+    assert qty_at(row["variant_id"], row["store_id"]) == row["stock_qty"] + row["suggested_reorder_qty"]
+    assert qty_at(row["variant_id"], row["store_id"]) > row["reorder_level"]
+
     # AI endpoint: real four-week model output and model validation metadata.
     forecast = c.get("/api/ai/forecast", headers=manager)
     assert forecast.status_code == 200, forecast.text
