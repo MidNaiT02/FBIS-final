@@ -543,13 +543,13 @@ def my_orders(u=Depends(auth)):
     need(u, "customer")
     c = db()
     rows = [dict(r) for r in c.execute("""SELECT o.order_id,o.status,o.payment_status,o.payment_method,o.created_at,o.packed_at,o.shipped_at,o.delivered_at,
-        o.total,o.discount_amount,o.promo_code,s.name AS store,s.city AS store_city,d.address,d.city AS delivery_city,d.recipient,
+        o.total,o.discount_amount,o.promo_code,o.channel,s.store_id AS store_id,s.name AS store,s.city AS store_city,d.address,d.city AS delivery_city,d.recipient,
         oi.order_item_id,(SELECT reason FROM Returns r WHERE r.order_item_id=oi.order_item_id) AS return_reason,
         p.name AS product,v.size,v.colour,oi.quantity
         FROM Orders o JOIN Stores s ON s.store_id=o.store_id JOIN OrderItems oi ON oi.order_id=o.order_id
         JOIN ProductVariants v ON v.variant_id=oi.variant_id JOIN Products p ON p.product_id=v.product_id
         LEFT JOIN DeliveryDetails d ON d.order_id=o.order_id
-        WHERE o.customer_id=? AND o.channel='online' ORDER BY o.order_id DESC LIMIT 50""", (u["customer_id"],))]
+        WHERE o.customer_id=? ORDER BY o.order_id DESC,oi.order_item_id LIMIT 200""", (u["customer_id"],))]
     c.close()
     return rows
 
