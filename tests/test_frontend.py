@@ -79,7 +79,7 @@ class FrontendAcceptanceTests(unittest.TestCase):
             self.assertRegex(HTML, rf'<label[^>]+for="{element_id}"')
 
     def test_cinematic_and_handmade_design_tokens_exist(self):
-        for token in ("--ink-800", "--paper-100", "--hex-300", "--shim-500", "--font-display", "--font-hand", "--glow-warm"):
+        for token in ("--ink-800", "--paper-100", "--amber-300", "--rose-500", "--font-display", "--font-hand", "--glow-warm"):
             self.assertIn(token, TOKENS)
         self.assertIn("feTurbulence", HTML + CSS)
         self.assertIn("speech-note", CSS)
