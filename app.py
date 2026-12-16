@@ -1095,16 +1095,18 @@ def ai_forecast(u=Depends(auth)):
         improvement = round(100 * (mae_naive - mae_model) / mae_naive, 1) if mae_naive else None
         return dict(
             model="Ridge regression (direct 1–4 week horizons)",
-            training_weeks=n - 8,
+            training_weeks=n,
+            validation_training_weeks=n - 8,
             history_weeks=n,
             history_through=weeks[-1],
             history_source="SQLite Orders + OrderItems",
             horizon_weeks=4,
-            metrics=dict(horizon_weeks=4, test_weeks=8, mae_model=mae_model,
-                         mae_naive=mae_naive, improvement=improvement,
+            metrics=dict(horizon_weeks=4, test_weeks=8,
+                         validation_method="rolling-origin; each model sees only data available at its forecast origin",
+                         mae_model=mae_model, mae_naive=mae_naive, improvement=improvement,
                          baseline="seasonal naive (same week last year)"),
             forecast=forecasts,
-            note="Forecasts are recalculated from delivered order lines in the shared database, including newly delivered orders. Validation compares the four-week model with a seasonal-naive baseline on the final eight observed weeks. It is an estimate, not a guaranteed sales target.",
+            note="Forecasts are recalculated from delivered order lines in the shared database, including newly delivered orders. The final model uses all available history. Validation is rolling-origin over the final eight target weeks and compares each four-week forecast with a seasonal-naive baseline. An improvement is not assumed; a negative value means the baseline performed better.",
         )
     except HTTPException:
         raise
