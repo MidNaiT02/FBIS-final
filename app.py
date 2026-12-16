@@ -472,7 +472,7 @@ def create_order(b: NewOrder, u=Depends(auth)):
                 candidates.append((total_stock, store, stock_rows))
         if not candidates:
             raise HTTPException(409, "No single store has enough stock for the complete cart")
-        _, best, stock_rows = max(candidates, key=lambda x: (x[1]["city"].casefold() == city.casefold(), x[0], -x[1]["store_id"]))
+        _, best, stock_rows = max(candidates, key=lambda x: (x[0], x[1]["city"].casefold() == city.casefold(), -x[1]["store_id"]))
         subtotal = sum(details[vid]["price"] * qty for vid, qty in quantities.items())
         segment, delivered_count = customer_segment(c, cid)
         promo = c.execute("SELECT code,discount_pct FROM Promotions WHERE segment=? AND active=1 ORDER BY discount_pct DESC LIMIT 1", (segment,)).fetchone()
@@ -555,7 +555,9 @@ def my_orders(u=Depends(auth)):
         FROM Orders o JOIN Stores s ON s.store_id=o.store_id JOIN OrderItems oi ON oi.order_id=o.order_id
         JOIN ProductVariants v ON v.variant_id=oi.variant_id JOIN Products p ON p.product_id=v.product_id
         LEFT JOIN DeliveryDetails d ON d.order_id=o.order_id
-        WHERE o.customer_id=? ORDER BY o.order_id DESC,oi.order_item_id LIMIT 200""", (u["customer_id"],))]
+        WHERE o.customer_id=? AND o.order_id IN (
+            SELECT order_id FROM Orders WHERE customer_id=? ORDER BY order_id DESC LIMIT 50
+        ) ORDER BY o.order_id DESC,oi.order_item_id""", (u["customer_id"], u["customer_id"]))]
     c.close()
     return rows
 
@@ -671,7 +673,7 @@ class Ret(BaseModel):
 
 @app.post("/api/returns")
 def add_return(b: Ret, u=Depends(auth)):
-    need(u, "customer", "store", "manager", "operator")
+    need(u, "customer", "store", "manager")
     c = db()
     try:
         it = c.execute("SELECT o.status,o.store_id,o.customer_id FROM OrderItems oi JOIN Orders o ON o.order_id=oi.order_id WHERE oi.order_item_id=?", (b.order_item_id,)).fetchone()
@@ -1013,6 +1015,10 @@ def ai_forecast(u=Depends(auth)):
                 by_week[row["week_start"]][row["category"]] = float(row["units"])
         n = len(weeks)
 
+        def scale_at(values, origin):
+            # Scale is calculated only from observations available at this origin.
+            return max(float(np.mean(values[:origin + 1])), 1.0)
+
         def feature(values, origin, horizon, scale):
             target = origin + horizon
             seasonal_index = target - 52
@@ -1029,32 +1035,51 @@ def ai_forecast(u=Depends(auth)):
         forecasts, model_errors, baseline_errors = [], [], []
         for category in categories:
             values = [by_week[w][category] for w in weeks]
-            scale = max(float(np.mean(values[:max(1, n - 8)])), 1.0)
-            # Validate a direct four-week forecast against the same eight final weeks.
-            h = 4
-            train_origins = list(range(52, n - 8 - h))
-            test_origins = list(range(n - 8 - h, n - h))
-            if not train_origins or not test_origins:
-                raise HTTPException(503, f"Insufficient training history for {category}")
-            x_train = np.asarray([feature(values, origin, h, scale) for origin in train_origins])
-            y_train = np.asarray([values[origin + h] / scale for origin in train_origins])
-            validation_model = Ridge(alpha=1.0).fit(x_train, y_train)
+            horizon = 4
+            # Rolling-origin validation: each test prediction is trained only on
+            # observations whose target week is no later than that forecast origin.
+            test_origins = list(range(n - 8 - horizon, n - horizon))
+            if not test_origins:
+                raise HTTPException(503, f"Insufficient validation history for {category}")
             for origin in test_origins:
-                predicted = max(0.0, float(validation_model.predict(
-                    np.asarray([feature(values, origin, h, scale)]))[0] * scale))
-                actual = values[origin + h]
-                seasonal_baseline = values[origin + h - 52]
+                train_origins = list(range(52, origin - horizon + 1))
+                if len(train_origins) < 8:
+                    raise HTTPException(503, f"Insufficient training history for {category}")
+                train_scales = [scale_at(values, train_origin) for train_origin in train_origins]
+                x_train = np.asarray([
+                    feature(values, train_origin, horizon, train_scale)
+                    for train_origin, train_scale in zip(train_origins, train_scales)
+                ])
+                y_train = np.asarray([
+                    values[train_origin + horizon] / train_scale
+                    for train_origin, train_scale in zip(train_origins, train_scales)
+                ])
+                model = Ridge(alpha=1.0).fit(x_train, y_train)
+                forecast_scale = scale_at(values, origin)
+                predicted = max(0.0, float(model.predict(
+                    np.asarray([feature(values, origin, horizon, forecast_scale)]))[0] * forecast_scale))
+                actual = values[origin + horizon]
+                seasonal_baseline = values[origin + horizon - 52]
                 model_errors.append(abs(actual - predicted))
                 baseline_errors.append(abs(actual - seasonal_baseline))
 
-            # Build one direct model per displayed horizon, using current DB history.
+            # Final forecasts use every historical training origin and separate models
+            # for each displayed horizon. No future observations enter any feature.
             for horizon in range(1, 5):
                 origins = list(range(52, n - horizon))
-                x_all = np.asarray([feature(values, origin, horizon, scale) for origin in origins])
-                y_all = np.asarray([values[origin + horizon] / scale for origin in origins])
+                scales = [scale_at(values, origin) for origin in origins]
+                x_all = np.asarray([
+                    feature(values, origin, horizon, scale)
+                    for origin, scale in zip(origins, scales)
+                ])
+                y_all = np.asarray([
+                    values[origin + horizon] / scale
+                    for origin, scale in zip(origins, scales)
+                ])
                 direct_model = Ridge(alpha=1.0).fit(x_all, y_all)
+                final_scale = scale_at(values, n - 1)
                 prediction = max(0, int(round(float(direct_model.predict(
-                    np.asarray([feature(values, n - 1, horizon, scale)]))[0] * scale))))
+                    np.asarray([feature(values, n - 1, horizon, final_scale)]))[0] * final_scale))))
                 forecasts.append(dict(category=category, horizon_week=horizon, forecast_units=prediction))
 
         mae_model = round(float(np.mean(model_errors)), 2) if model_errors else None
