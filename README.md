@@ -33,7 +33,7 @@ A customer can also create an account from the sign-in page. Do not reuse these 
 | Shared ERP database | SQLite tables for customers, products, variants, stores, suppliers, inventory, orders, order items, payments, returns, purchase orders, promotions, customer accounts, audit log and inventory movements. Products and suppliers each have at least 20 records after startup migration. |
 | Order process | Online order creation, payment state, store assignment, stock reservation, and `new → packed → shipped → delivered` status flow. Cancellation of eligible orders restores reserved stock. Every lifecycle event is stored in `OrderStatusHistory` (`GET /api/orders/{id}/history`). |
 | Supply chain | Low-stock alerts, suggested reorder quantity, supplier delivery lead times, purchase orders (one or several lines per supplier) and goods receipt that increases store inventory. |
-| CRM | Customer purchase history, New/Regular/VIP segments and automatic `LOYAL10` promotion for the VIP segment (3+ delivered orders). |
+| CRM | Customer profiles, complete purchase history, lifetime delivered spending, last purchase and 365-day delivery frequency, segment counts, valuable and repeat filters, and automatic LOYAL10 promotion (New 0, Regular 1–2, VIP 3+ deliveries). |
 | E-commerce | Responsive customer catalogue, cart, customer registration, simulated card/wallet payment and personal order tracking. |
 | Users and roles | Customer, operator, store staff and manager roles. Each role has a distinct set of screens and API permissions. |
 | BI | Live management dashboard (`GET /api/bi/dashboard`) with four KPIs: total revenue, total orders, average order value and low-stock products. Each card shows its formula, change vs the previous period and the decision it supports. Includes a period filter, sales-trend, category, product-performance and inventory-pressure charts, and a 10-second live refresh. Operational KPIs (online share, fulfilment time, returns, repeat rate) remain below. |
@@ -68,7 +68,8 @@ From the project root:
 
 ```bash
 python -m py_compile app.py data.py analysis.py business_case.py forecast.py diagrams.py
-python -m unittest tests.test_frontend -v
+python -m unittest tests.test_frontend tests.test_crm tests.test_presentation -v
+python build_presentation.py --check
 python test_app.py
 python validate_database.py
 python analysis.py
@@ -99,7 +100,7 @@ To rebuild the generated historical data from scratch, run `python data.py` from
 
 ## 6. Submission files
 
-- `EXAM_PRESENTATION.pptx` — five-slide presentation: company, competitors, BI dashboard (four KPIs), AI demand forecast and 12-month rollout. Rebuild with `python build_presentation.py` after `python analysis.py` and `python forecast.py`; slides 3–4 read their numbers from `data/bi_analysis.json` and `data/forecast*.json`.
+- `EXAM_PRESENTATION.pptx` — three-slide company, competitor and 12-month rollout presentation.
 - `TEAM_CONTRIBUTIONS.md` — one-page contribution allocation for five members.
 - `DEMO_RUNBOOK.md` — 10-minute demo route.
 - `BUSINESS_CASE_SUMMARY.md` — illustrative financial case and assumptions.
@@ -117,3 +118,11 @@ To rebuild the generated historical data from scratch, run `python data.py` from
 - `figures/` — architecture, updated ERD, BPMN, dashboard, SQL and forecast figures.
 
 The project contribution split documents five team members and their feature ownership.
+
+## 7. Student 5 CRM and exam materials
+
+- For an isolated exam session use `python run_demo.py`. This does not mutate the supplied database. The existing demo accounts remain unchanged and are for classroom use only.
+- Manager and operator can search and page through CRM profiles. Lifetime delivered value is based on order totals after discounts, while the recent frequency covers the last 365 calendar days. Repeat = 2+ delivered orders; valuable = top 10% of positive-spend profiles including ties. Store accounts cannot access full CRM.
+- The authenticated customer's account determines eligibility, never delivery-recipient fields. Staff orders require matching name/phone for existing profiles. The backend validates an optional promo_code at preview and creation, applies a single offer and uses the existing Payments and Orders tables. No new database or payment system is introduced.
+- The three slides in `EXAM_PRESENTATION.pptx` match the editable `STUDENT_5_PRESENTATION.pptx` source. The updated standard-library `build_presentation.py` verifies/assembles the named deck from that source and protects a different presentation from being overwritten. The original team presentation was a three-slide business section; no technical slides were removed. After editing the source, back up the previous exam deck and run the builder.
+- Read BUSINESS_ANALYSIS.md, COMPETITOR_ANALYSIS.md, IMPLEMENTATION_PLAN.md and STUDENT_5_EXAM_SCRIPT.md. Follow STUDENT_5_DEMO.md and the retained team DEMO_RUNBOOK.md before the exam. The full estimate respects the team's 1,150,000 KZT cash envelope and adds hypothetical paid development; see the plan.

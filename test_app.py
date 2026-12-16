@@ -9,6 +9,7 @@ tmpdir = tempfile.mkdtemp(prefix="fbis-test-")
 tmp = os.path.join(tmpdir, "qazaq_republic_test.db")
 shutil.copy(os.path.join(ROOT, "data", "qazaq_republic.db"), tmp)
 os.environ["QR_DB"] = tmp
+os.environ["QR_BACKUP_DIR"] = os.path.join(tmpdir,"backups")
 
 from fastapi.testclient import TestClient
 import app as A
@@ -63,7 +64,9 @@ with TestClient(A.app) as c:
     catalog = c.get("/api/catalog", headers=operator).json()
     variant_id = catalog["variants"][0]["variant_id"]
     stock_rows = c.get(f"/api/stock?variant_id={variant_id}", headers=operator).json()
-    best = stock_rows[0]
+    # Current team routing prefers a store in the delivery city, then stock and store ID.
+    best = max((r for r in stock_rows if r["stock_qty"] >= 1),
+               key=lambda r: (r["city"].casefold() == "almaty", r["stock_qty"], -r["store_id"]))
     r = c.post("/api/orders", headers=operator, json={"customer_name": "Test User", "phone": "+77001112233",
                                                        "city": "Almaty", "variant_id": variant_id, "quantity": 1})
     assert r.status_code == 200, r.text
@@ -138,8 +141,11 @@ with TestClient(A.app) as c:
     assert promo_order.json()["promo_code"] == "LOYAL10" and promo_order.json()["discount_amount"] > 0
     crm = c.get("/api/crm/segments", headers=manager)
     assert crm.status_code == 200 and crm.json()["promotion"]["code"] == "LOYAL10"
-    assert sum(crm.json()["summary"].values()) == counts["Customers"]
-    assert len(crm.json()["customers"]) == min(100, counts["Customers"])
+    # Customer registration and staff orders added profiles after the initial count.
+    with sqlite3.connect(tmp) as snapshot:
+        latest_count = snapshot.execute("SELECT COUNT(*) FROM Customers").fetchone()[0]
+    assert sum(crm.json()["summary"].values()) == latest_count
+    assert len(crm.json()["customers"]) == min(100, latest_count)
     assert crm.json()["customer_list_limit"] == 100
 
     # Supply chain: suggestions, purchase order and goods receipt update stock.

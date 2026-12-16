@@ -9,7 +9,7 @@
 | 2:15–3:30 | Alibek | Sign out and sign in as the store assigned in the order response (e.g. `store04 / store04`); open Orders; advance new → packed → shipped → delivered. Explain the state transition and payment check. |
 | 3:30–5:00 | Abilkaiyr | Show Stock check and the inventory reduction for the ordered variant. Open the Low stock view and explain the supplier, lead time and suggested reorder quantity. |
 | 5:00–6:30 | Alibek | Create a purchase order from a low-stock row; open Purchase orders; receive goods; return to Stock check to show the stock increase. |
-| 6:30–7:45 | Aigerim | Open CRM; explain New/Regular/VIP logic and the `LOYAL10` automatic promotion for customers with 3+ delivered orders. Show customer order history. |
+| 6:30–7:45 | Aigerim | Open CRM; explain New 0 / Regular 1–2 / VIP 3+ delivered orders, valuable and repeat filters, individual history and spending. Show the customer-facing automatic LOYAL10 preview and saved discount. For the complete Student 5 script see STUDENT_5_DEMO.md. |
 | 7:45–9:15 | Abdulaziz | Open Dashboard; interpret the four KPIs (total revenue, total orders, AOV, low-stock products) and their decisions; the customer's paid order is already included. Show sales trend and inventory pressure. Open AI forecast; read the business recommendation, show a category's forecast with its 80% range, the purchasing plan and the validation (about 16% lower error than the naive rule). Details: `ABDULAZIZ_DEFENSE_NOTES.md`. |
 | 9:15–10:00 | All | Summarize the shared database and hand over to Q&A. Each member should answer one question about their feature and one about a different module. |
 
@@ -28,3 +28,7 @@
 - Data and supplier lead times are synthetic examples, not Qazaq Republic's verified records.
 - The demand forecast reads delivered order lines from the shared SQLite database and reports four-week validation metrics against a seasonal-naive baseline; it supports planning and does not automatically issue purchase orders.
 - The supplier contacts are placeholders, and no courier, marketplace or payment-provider API is integrated.
+
+## Disposable exam session
+
+For a repeatable demonstration, use `python run_demo.py` instead of a persistent server. The launcher uses a temporary copy and discards new orders and backups after the session ends.

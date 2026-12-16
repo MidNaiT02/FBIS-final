@@ -31,3 +31,7 @@ Research checked on 16 December 2026. The direct competitors below are apparel r
 ## Research limits
 
 This is a feature-level desk comparison of public official pages, not a market-share study, price audit, customer survey or teardown of proprietary systems. Do not use it to make unsupported claims about sales volume, market share or competitor back-office capabilities.
+
+## Student 5 update
+
+See [COMPETITOR_ANALYSIS.md](COMPETITOR_ANALYSIS.md) for the five-criterion comparison of Qazaq Republic, LC Waikiki Kazakhstan and Zara Kazakhstan, including specific product, availability, account, order-status and promotional-communications pages. The original direct/marketplace distinction above is preserved.
