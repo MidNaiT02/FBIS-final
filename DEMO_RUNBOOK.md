@@ -10,7 +10,7 @@
 | 3:30–5:00 | Abilkaiyr | Show Stock check and the inventory reduction for the ordered variant. Open the Low stock view and explain the supplier, lead time and suggested reorder quantity. |
 | 5:00–6:30 | Alibek | Create a purchase order from a low-stock row; open Purchase orders; receive goods; return to Stock check to show the stock increase. |
 | 6:30–7:45 | Aigerim | Open CRM; explain New/Regular/VIP logic and the `LOYAL10` automatic promotion for customers with 3+ delivered orders. Show customer order history. |
-| 7:45–9:15 | Abdulaziz | Open Dashboard; interpret four KPIs and their decisions. Open AI forecast; explain the Ridge model, four-week horizon and validation metrics. |
+| 7:45–9:15 | Abdulaziz | Open Dashboard; interpret the four KPIs (total revenue, total orders, AOV, low-stock products) and their decisions; the customer's paid order is already included. Show sales trend and inventory pressure. Open AI forecast; read the business recommendation, show a category's forecast with its 80% range, the purchasing plan and the validation (about 16% lower error than the naive rule). Details: `ABDULAZIZ_DEFENSE_NOTES.md`. |
 | 9:15–10:00 | All | Summarize the shared database and hand over to Q&A. Each member should answer one question about their feature and one about a different module. |
 
 ## Demo setup

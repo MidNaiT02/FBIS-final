@@ -1,5 +1,13 @@
 # Change log — exam-readiness upgrade
 
+## BI & AI upgrade (Abdulaziz)
+- Added `GET /api/bi/dashboard` with the four exam KPIs: total revenue, total orders, average order value and low-stock products. Each KPI includes its formula, change vs the previous period and the decision it supports. The response also covers sales trend, category and product performance, and inventory pressure.
+- Rebuilt the manager Dashboard: KPI cards, period filter, SVG charts with tooltips and data tables, and a 10-second live refresh that highlights changed KPIs.
+- `forecast.py` is now a shared module used by both the API and the CLI. It reads demand from SQLite, excludes incomplete or gap weeks, runs rolling-origin validation for horizons 1–4 against three baselines, and builds an 80% forecast range.
+- The AI forecast screen adds an actual-vs-forecast chart, a business recommendation, a per-category purchasing plan from live stock and open POs, validation by horizon, and a plain-language explanation for managers.
+- `analysis.py` adds KPI growth, category/product performance, a seasonality index and inventory-pressure analysis, plus `fig_dashboard.png` and `fig_sales_analysis.png`. Added `BI_AI_REPORT.md` and `ABDULAZIZ_DEFENSE_NOTES.md`.
+- Integration tests check that KPIs equal independent SQL, update after a payment, and that the forecast has valid ranges and beats the naive baseline.
+
 ## Customer-facing commerce and roles
 - Added customer registration and customer-account login. Customer passwords are stored as PBKDF2-SHA256 hashes with per-account salts.
 - Added a responsive product catalogue, cart, order placement, simulated card/wallet payment and customer-only order tracking.

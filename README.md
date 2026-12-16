@@ -36,8 +36,8 @@ A customer can also create an account from the sign-in page. Do not reuse these 
 | CRM | Customer purchase history, New/Regular/VIP segments and automatic `LOYAL10` promotion for the VIP segment (3+ delivered orders). |
 | E-commerce | Responsive customer catalogue, cart, customer registration, simulated card/wallet payment and personal order tracking. |
 | Users and roles | Customer, operator, store staff and manager roles. Each role has a distinct set of screens and API permissions. |
-| BI | Manager KPIs, monthly online revenue-share view, top products and store inventory-pressure table. KPI cards include the decision they support. |
-| AI | Four-week, category-level demand forecast using Ridge regression with lag, moving-average and seasonal features. The dashboard shows model validation metrics. |
+| BI | Live management dashboard (`GET /api/bi/dashboard`) with four KPIs: total revenue, total orders, average order value and low-stock products. Each card shows its formula, change vs the previous period and the decision it supports. Includes a period filter, sales-trend, category, product-performance and inventory-pressure charts, and a 10-second live refresh. Operational KPIs (online share, fulfilment time, returns, repeat rate) remain below. |
+| AI | Four-week, category-level demand forecast (`forecast.py`, `GET /api/ai/forecast`). It uses Ridge regression with lag, moving-average, same-week-last-year and seasonal features, trained on live SQLite order history, with an 80% range. It gives a per-category purchasing recommendation from live stock, minimum stock and open POs, and validates on an 8-week hold-out for horizons 1–4 against naive, moving-average and seasonal baselines. |
 | Audit and backup | Recent business-action audit log and manager-triggered SQLite backup. |
 | ERP sales and stock ledger | Live paid-sales/pending-checkout totals plus a stock movement ledger that records before/after quantities for every app-managed stock change. |
 
@@ -76,6 +76,8 @@ python business_case.py
 python forecast.py
 ```
 
+`analysis.py` writes the SQL report, `data/bi_analysis.json`, `figures/fig_dashboard.png` and `figures/fig_sales_analysis.png`. `forecast.py` writes the forecast validation (`data/forecast*.json`, `data/forecast_test_results.csv`), `data/forecast_next4.csv` and `figures/fig_forecast.png`. The web app uses the same `forecast.py` code, so the in-app metrics describe the model that produced the forecast. See [BI_AI_REPORT.md](BI_AI_REPORT.md) for KPI definitions, the forecast, validation and the business interpretation.
+
 `test_app.py` runs integration checks against a temporary database copy. It covers role permissions, order and payment flow, CRM promotion, suppliers, purchase-order receipt, inventory movement ledger, live ERP sales totals, AI output, KPIs, audit and backup. `validate_database.py` checks table row minimums, SQLite integrity, foreign keys, order totals and stock-ledger reconciliation.
 
 For the database model, entity definitions, keys, relationships, indexes and ERP integrity rules, see [DATABASE_DESIGN.md](DATABASE_DESIGN.md). The live endpoints are `GET /api/erp/summary` and `GET /api/inventory/movements`. `data/erp_queries.sql` contains reusable SQL for row counts, stock totals, sales totals and ledger checks. Abilkaiyr's presentation notes are in `ABILKAIYR_DEFENSE_NOTES.md`.
@@ -108,6 +110,8 @@ To rebuild the generated historical data from scratch, run `python data.py` from
 - `tests/test_frontend.py` — static frontend acceptance checks.
 - `validate_database.py` — command-line data and integrity validator.
 - `ALIBEK_DEFENSE_NOTES.md` — Process & Supply Chain ownership, demo steps, speech and likely questions.
+- `BI_AI_REPORT.md` — four KPIs and their decisions, sales/product/inventory analysis, forecast data, model, validation and how AI supports management decisions.
+- `ABDULAZIZ_DEFENSE_NOTES.md` — BI & AI ownership, demo steps, speech and likely questions.
 - `PROCESS_AUTOMATION.md` — AS-IS vs TO-BE explanation of how automation reduces delays.
 - `process_diagrams.py` — draws the AS-IS, TO-BE and supply-chain figures.
 - `figures/` — architecture, updated ERD, BPMN, dashboard, SQL and forecast figures.
