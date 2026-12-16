@@ -117,7 +117,7 @@ for x,name,sub,items,source in cards:
     for item in items:
         text(s,x+0.26,yy,3.37,0.59,'• '+item,9.2,INK)
         yy+=0.79
-    text(s,x+0.26,4.86,3.35,0.16,'Official seller/customer documentation '+source,7,MUTED,False,italic=True)
+    text(s,x+0.26,4.86,3.35,0.16,'Official website and help pages '+source,7,MUTED,False,italic=True)
 rect(s,8.92,1.48,3.86,3.65,NAVY,True)
 text(s,9.22,1.78,3.25,0.25,'OUR DIFFERENTIATOR',10,GOLD,True)
 text(s,9.22,2.20,3.25,0.64,'A single internal data flow',20,WHITE,True)
